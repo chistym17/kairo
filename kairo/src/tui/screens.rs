@@ -43,7 +43,6 @@ impl WelcomeState {
 pub struct SessionBrowserState {
     pub entries: Vec<SessionSummary>,
     pub selected: usize,
-    pub scroll: u16,
     #[allow(dead_code)]
     pub filter_workspace: Option<PathBuf>,
 }
@@ -61,7 +60,6 @@ impl SessionBrowserState {
         Self {
             entries,
             selected: 0,
-            scroll: 0,
             filter_workspace,
         }
     }

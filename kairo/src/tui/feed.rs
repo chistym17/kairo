@@ -348,36 +348,22 @@ pub fn refresh_status_hint(app: &mut App) {
         app.status.hint = "Esc".into();
         return;
     }
-    if let Some(req) = &app.run.pending_approval {
-        app.status.hint = format!("a/t/r/d · {}", truncate(&req.summary, 40));
+    if app.run.pending_approval.is_some() {
+        app.status.hint = "a once · t task · r reject · d diff".into();
         return;
     }
     if app.run.busy {
-        let activity = app
-            .run
-            .current
-            .as_deref()
-            .unwrap_or("…");
-        app.status.hint = format!("Esc · {activity}");
+        app.status.hint = "esc cancel".into();
         return;
     }
     if app.sidebar.tab == crate::tui::app::SidebarTab::Changes
         && !app.sidebar.changes.is_empty()
         && app.composer.is_empty()
     {
-        app.status.hint = "Enter diff · ↑↓ · ?".into();
+        app.status.hint = "enter diff · ↑↓ select".into();
         return;
     }
-    app.status.hint = "Enter · Tab · ? · q".into();
-}
-
-fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        return s.to_string();
-    }
-    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
-    out.push('…');
-    out
+    app.status.hint = "enter send · ? help · q quit".into();
 }
 
 /// Tick the spinner while a tool is active.

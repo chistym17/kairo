@@ -25,14 +25,6 @@ pub fn sample_app() -> App {
                     "I found that the frontend sends `due_date`, while the backend expects `date`."
                         .into(),
                 ),
-                TimelineItem::Activity {
-                    title: "Activity".into(),
-                    lines: vec![
-                        "✓ Read frontend/src/lib/api.ts".into(),
-                        "✓ Read backend/tasks/views.py".into(),
-                        "⠋ Applying patch to src/lib/api.ts".into(),
-                    ],
-                },
                 TimelineItem::ResultCard {
                     title: "Completed — Verified".into(),
                     summary: "Updated the task request to use the query parameter expected by the backend."
@@ -84,9 +76,9 @@ pub fn sample_app() -> App {
                 elapsed: "00:23".into(),
             },
         },
-        composer: ComposerState::new("Message…"),
+        composer: ComposerState::new("Describe a change…"),
         status: StatusState {
-            hint: "Enter · Tab · ? · q".into(),
+            hint: "enter send · ? help · q quit".into(),
         },
         terminal_size: (120, 40),
         run: RunUiState {

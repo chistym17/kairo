@@ -5,17 +5,17 @@ use ratatui::layout::{Constraint, Direction, Layout, Rect};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WidthMode {
-    /// ≥ 120 columns — conversation + full tabbed sidebar
+    /// ≥ 110 columns — conversation + optional rail
     Wide,
-    /// 80–119 columns — conversation + narrow sidebar
+    /// 80–109 columns — conversation + narrow rail
     Medium,
-    /// < 80 columns — conversation only; sidebar becomes a strip / overlay later
+    /// < 80 columns — conversation only
     Narrow,
 }
 
 impl WidthMode {
     pub fn from_cols(cols: u16) -> Self {
-        if cols >= 120 {
+        if cols >= 110 {
             Self::Wide
         } else if cols >= 80 {
             Self::Medium
@@ -24,10 +24,10 @@ impl WidthMode {
         }
     }
 
-    pub fn sidebar_pct(self) -> u16 {
+    pub fn rail_width(self) -> u16 {
         match self {
-            Self::Wide => 28,
-            Self::Medium => 32,
+            Self::Wide => 34,
+            Self::Medium => 26,
             Self::Narrow => 0,
         }
     }
@@ -37,71 +37,65 @@ impl WidthMode {
 pub struct ShellLayout {
     pub header: Rect,
     pub conversation: Rect,
+    /// Optional rail (plan / changes / context).
     pub sidebar: Option<Rect>,
-    pub narrow_plan_strip: Option<Rect>,
-    /// Ask / Agent switcher above the composer.
-    pub mode_bar: Rect,
+    /// One-column rule between conversation and rail.
+    pub divider: Option<Rect>,
     pub composer: Rect,
     pub status: Rect,
     pub width_mode: WidthMode,
 }
 
-pub fn compute(area: Rect, composer_height: u16) -> ShellLayout {
+pub fn compute(area: Rect, composer_height: u16, show_sidebar: bool) -> ShellLayout {
     let width_mode = WidthMode::from_cols(area.width);
     let composer_h = composer_height.clamp(MIN_HEIGHT, MAX_HEIGHT);
 
     let vertical = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(2),       // header
-            Constraint::Min(8),          // body
-            Constraint::Length(1),       // mode bar
+            Constraint::Length(1), // header
+            Constraint::Min(5),    // body
             Constraint::Length(composer_h),
-            Constraint::Length(1),       // status
+            Constraint::Length(1), // status / hints
         ])
         .split(area);
 
     let header = vertical[0];
     let body = vertical[1];
-    let mode_bar = vertical[2];
-    let composer = vertical[3];
-    let status = vertical[4];
+    let composer = vertical[2];
+    let status = vertical[3];
 
-    match width_mode {
-        WidthMode::Wide | WidthMode::Medium => {
-            let side = width_mode.sidebar_pct();
-            let main = 100u16.saturating_sub(side);
-            let cols = Layout::default()
-                .direction(Direction::Horizontal)
-                .constraints([Constraint::Percentage(main), Constraint::Percentage(side)])
-                .split(body);
-            ShellLayout {
-                header,
-                conversation: cols[0],
-                sidebar: Some(cols[1]),
-                narrow_plan_strip: None,
-                mode_bar,
-                composer,
-                status,
-                width_mode,
-            }
-        }
-        WidthMode::Narrow => {
-            let rows = Layout::default()
-                .direction(Direction::Vertical)
-                .constraints([Constraint::Min(4), Constraint::Length(3)])
-                .split(body);
-            ShellLayout {
-                header,
-                conversation: rows[0],
-                sidebar: None,
-                narrow_plan_strip: Some(rows[1]),
-                mode_bar,
-                composer,
-                status,
-                width_mode,
-            }
-        }
+    let show_rail = show_sidebar && width_mode != WidthMode::Narrow;
+    if !show_rail {
+        return ShellLayout {
+            header,
+            conversation: body,
+            sidebar: None,
+            divider: None,
+            composer,
+            status,
+            width_mode,
+        };
+    }
+
+    let side = width_mode.rail_width().min(body.width.saturating_sub(24));
+    let cols = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([
+            Constraint::Min(24),
+            Constraint::Length(1),
+            Constraint::Length(side),
+        ])
+        .split(body);
+
+    ShellLayout {
+        header,
+        conversation: cols[0],
+        sidebar: Some(cols[2]),
+        divider: Some(cols[1]),
+        composer,
+        status,
+        width_mode,
     }
 }
 
@@ -112,8 +106,8 @@ mod tests {
     #[test]
     fn width_breakpoints() {
         assert_eq!(WidthMode::from_cols(140), WidthMode::Wide);
-        assert_eq!(WidthMode::from_cols(120), WidthMode::Wide);
-        assert_eq!(WidthMode::from_cols(119), WidthMode::Medium);
+        assert_eq!(WidthMode::from_cols(110), WidthMode::Wide);
+        assert_eq!(WidthMode::from_cols(109), WidthMode::Medium);
         assert_eq!(WidthMode::from_cols(80), WidthMode::Medium);
         assert_eq!(WidthMode::from_cols(79), WidthMode::Narrow);
     }
@@ -121,18 +115,29 @@ mod tests {
     #[test]
     fn narrow_hides_sidebar() {
         let area = Rect::new(0, 0, 60, 30);
-        let layout = compute(area, 5);
+        let layout = compute(area, 4, true);
         assert!(layout.sidebar.is_none());
-        assert!(layout.narrow_plan_strip.is_some());
+        assert!(layout.divider.is_none());
     }
 
     #[test]
     fn wide_shows_sidebar() {
         let area = Rect::new(0, 0, 140, 40);
-        let layout = compute(area, 5);
-        assert!(layout.sidebar.is_some());
-        assert!(layout.narrow_plan_strip.is_none());
-        assert!(layout.mode_bar.height >= 1);
-        assert_eq!(layout.mode_bar.y + layout.mode_bar.height, layout.composer.y);
+        let layout = compute(area, 4, true);
+        let side = layout.sidebar.expect("sidebar");
+        assert!(layout.divider.is_some());
+        assert!(side.width >= 24);
+        assert_eq!(
+            layout.composer.y,
+            layout.conversation.y + layout.conversation.height
+        );
+    }
+
+    #[test]
+    fn sidebar_is_optional() {
+        let area = Rect::new(0, 0, 140, 40);
+        let layout = compute(area, 4, false);
+        assert!(layout.sidebar.is_none());
+        assert_eq!(layout.conversation.width, area.width);
     }
 }

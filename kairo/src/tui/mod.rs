@@ -483,3 +483,61 @@ fn restore() -> Result<()> {
         .context("leave alternate screen")?;
     Ok(())
 }
+
+#[cfg(test)]
+mod render_tests {
+    use super::*;
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    fn render(app: &mut App, w: u16, h: u16) -> String {
+        let backend = TestBackend::new(w, h);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| draw::render(f, app)).unwrap();
+        let buf = terminal.backend().buffer();
+        let mut out = String::new();
+        for y in 0..h {
+            for x in 0..w {
+                out.push_str(buf[(x, y)].symbol());
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    #[test]
+    fn welcome_and_session_render_at_all_widths() {
+        for (w, h) in [(60, 22), (80, 24), (120, 40), (160, 48)] {
+            let mut app = App::demo();
+            app.screen = Screen::Welcome;
+            assert!(render(&mut app, w, h).contains("kairo"));
+
+            let mut app = App::demo();
+            app.screen = Screen::Session;
+            app.run.busy = false;
+            let session = render(&mut app, w, h);
+            assert!(session.contains("kairo"));
+            if w >= 120 {
+                assert!(session.contains("Completed"));
+            }
+        }
+    }
+
+    #[test]
+    fn approval_renders_over_session() {
+        let mut app = App::demo();
+        app.screen = Screen::Session;
+        let request = crate::api::ApprovalRequest {
+            id: "req1".into(),
+            kind: crate::api::ApprovalKind::FileEdit,
+            summary: "apply_patch src/lib/api.ts".into(),
+            reason: "Updates the request body.".into(),
+            paths: vec![std::path::PathBuf::from("src/lib/api.ts")],
+            preview: None,
+        };
+        app.overlay = Some(overlay::Overlay::Approval(overlay::ApprovalView { request }));
+        let out = render(&mut app, 120, 40);
+        assert!(out.contains("approval required"));
+        assert!(out.contains("approve once"));
+    }
+}

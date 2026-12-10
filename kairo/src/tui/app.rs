@@ -96,7 +96,6 @@ pub struct HeaderState {
 pub enum TimelineItem {
     User(String),
     Assistant(String),
-    Activity { title: String, lines: Vec<String> },
     ResultCard {
         title: String,
         summary: String,

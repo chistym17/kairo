@@ -96,7 +96,8 @@ async fn runtime_runs_and_reports_changed_files() {
     assert!(result.success);
     assert!(result.total_steps >= 1);
     assert!(result.changed_files.iter().any(|p| p.ends_with("hello.txt")));
-    assert!(result.log_path.to_string_lossy().contains("logs/run_"));
+    assert!(result.log_path.to_string_lossy().contains("logs/"));
+    assert!(result.log_path.to_string_lossy().ends_with(".jsonl"));
 }
 
 #[tokio::test]

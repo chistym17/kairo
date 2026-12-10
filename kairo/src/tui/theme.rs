@@ -1,106 +1,111 @@
-//! Quiet 3-tone palette for the TUI — accent, muted, default. No neon.
+//! Quiet, modern palette for the TUI.
+//!
+//! One accent, neutral chrome, semantic green/red only for outcomes. Body text
+//! uses the terminal's default foreground so Kairo inherits the user's theme.
 
 use ratatui::style::{Color, Modifier, Style};
 
-/// Brand / active / speaker labels.
+const ACCENT: Color = Color::Rgb(122, 180, 255);
+const MUTED: Color = Color::Rgb(128, 134, 145);
+const DIM: Color = Color::Rgb(82, 88, 98);
+const RULE: Color = Color::Rgb(58, 63, 72);
+const SUCCESS: Color = Color::Rgb(120, 200, 150);
+const DANGER: Color = Color::Rgb(235, 122, 122);
+const CODE_BG: Color = Color::Rgb(32, 34, 40);
+
+/// Brand / active / links.
 pub fn accent() -> Style {
-    Style::default().fg(Color::Cyan)
+    Style::default().fg(ACCENT)
 }
 
 pub fn accent_bold() -> Style {
     accent().add_modifier(Modifier::BOLD)
 }
 
-/// Borders, placeholders, hints, inactive chrome.
+/// Secondary text, labels, metadata.
 pub fn muted() -> Style {
-    Style::default().fg(Color::DarkGray)
+    Style::default().fg(MUTED)
 }
 
 pub fn muted_dim() -> Style {
-    muted().add_modifier(Modifier::DIM)
+    Style::default().fg(DIM)
 }
 
-/// Body copy.
+/// Primary reading text.
 pub fn body() -> Style {
     Style::default()
 }
 
+/// Straight rules and dividers.
+pub fn rule() -> Style {
+    Style::default().fg(RULE)
+}
+
+/// Box borders.
 pub fn border() -> Style {
-    muted()
+    rule()
 }
 
 pub fn border_focus() -> Style {
     accent()
 }
 
+/// Outcome colors.
+pub fn success() -> Style {
+    Style::default().fg(SUCCESS)
+}
+
+pub fn danger() -> Style {
+    Style::default().fg(DANGER)
+}
+
+/// Inline code / fenced code.
+pub fn inline_code() -> Style {
+    Style::default().fg(ACCENT)
+}
+
+pub fn code() -> Style {
+    Style::default().fg(Color::Rgb(210, 214, 222)).bg(CODE_BG)
+}
+
 /// Active Ask chip (cool / read-only).
 pub fn mode_ask_active() -> Style {
     Style::default()
-        .fg(Color::Black)
-        .bg(Color::Cyan)
+        .fg(Color::Rgb(14, 16, 20))
+        .bg(ACCENT)
         .add_modifier(Modifier::BOLD)
 }
 
-/// Active Agent chip (warm / can edit).
+/// Active Agent chip (same accent; mode is carried by the label, not color).
 pub fn mode_agent_active() -> Style {
-    Style::default()
-        .fg(Color::Black)
-        .bg(Color::Yellow)
-        .add_modifier(Modifier::BOLD)
+    mode_ask_active()
 }
 
 pub fn mode_inactive() -> Style {
-    Style::default().fg(Color::DarkGray)
+    Style::default().fg(DIM)
 }
 
-pub fn mode_bar_bg() -> Style {
-    Style::default().bg(Color::Rgb(28, 28, 32))
+pub fn welcome_bg() -> Style {
+    Style::default().bg(Color::Rgb(15, 16, 20))
 }
 
-/// Welcome screen action chips.
-pub fn btn_start() -> Style {
-    Style::default()
-        .fg(Color::Black)
-        .bg(Color::Cyan)
-        .add_modifier(Modifier::BOLD)
+/// Solid backing for floating overlays.
+pub fn overlay_bg() -> Style {
+    Style::default().bg(Color::Rgb(20, 22, 27))
 }
 
-pub fn btn_sessions() -> Style {
-    Style::default()
-        .fg(Color::Black)
-        .bg(Color::Blue)
-        .add_modifier(Modifier::BOLD)
-}
-
-pub fn btn_model() -> Style {
-    Style::default()
-        .fg(Color::Black)
-        .bg(Color::Yellow)
-        .add_modifier(Modifier::BOLD)
-}
-
-pub fn btn_quit() -> Style {
-    Style::default()
-        .fg(Color::White)
-        .bg(Color::DarkGray)
-        .add_modifier(Modifier::BOLD)
-}
-
-pub fn welcome_card_bg() -> Style {
-    Style::default().bg(Color::Rgb(22, 24, 28))
-}
-
+/// A small accent marker used next to the wordmark.
 pub fn logo() -> Style {
-    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+    Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)
 }
 
 /// Active sidebar tab.
 pub fn tab_active() -> Style {
-    accent_bold().add_modifier(Modifier::UNDERLINED)
+    accent_bold()
 }
 
 pub fn tab_inactive() -> Style {
-    muted()
+    muted_dim()
 }
 
 /// Inset content so it does not sit on the border line.

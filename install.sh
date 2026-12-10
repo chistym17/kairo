@@ -51,37 +51,26 @@ esac
 
 asset="kairo-${target}.tar.gz"
 
+# Use GitHub's browser download URLs (no api.github.com — avoids rate-limit 403s).
 if [ "$VERSION" = "latest" ]; then
-  api_url="https://api.github.com/repos/${REPO}/releases/latest"
+  download_url="https://github.com/${REPO}/releases/latest/download/${asset}"
+  label="latest"
 else
-  # Accept both v0.2.1 and 0.2.1
   case "$VERSION" in
     v*) tag="$VERSION" ;;
     *) tag="v${VERSION}" ;;
   esac
-  api_url="https://api.github.com/repos/${REPO}/releases/tags/${tag}"
-fi
-
-say "Fetching release metadata…"
-release_json="$(curl -fsSL "$api_url")" || err "could not fetch release info from GitHub (tag/version may not exist yet)"
-
-# Prefer a tagged download_url for our asset; fall back to constructed URL.
-download_url="$(printf '%s' "$release_json" | sed -n "s/.*\"browser_download_url\": \"\\([^\"]*${asset}\\)\".*/\\1/p" | head -n 1)"
-tag_name="$(printf '%s' "$release_json" | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p' | head -n 1)"
-
-if [ -z "$download_url" ]; then
-  if [ -z "$tag_name" ]; then
-    err "could not parse release tag from GitHub API"
-  fi
-  download_url="https://github.com/${REPO}/releases/download/${tag_name}/${asset}"
+  download_url="https://github.com/${REPO}/releases/download/${tag}/${asset}"
+  label="$tag"
 fi
 
 tmpdir="$(mktemp -d)"
 cleanup() { rm -rf "$tmpdir"; }
 trap cleanup EXIT INT HUP
 
-say "Downloading ${asset} (${tag_name:-$VERSION})…"
-curl -fsSL "$download_url" -o "${tmpdir}/${asset}" || err "download failed: $download_url"
+say "Downloading ${asset} (${label})…"
+curl -fsSL "$download_url" -o "${tmpdir}/${asset}" || err "download failed: $download_url
+Is there a public Release with this asset on https://github.com/${REPO}/releases ?"
 
 say "Extracting…"
 tar -C "$tmpdir" -xzf "${tmpdir}/${asset}"

@@ -2,8 +2,8 @@
 
 use super::app::ComposerState;
 
-pub const MIN_HEIGHT: u16 = 5;
-pub const MAX_HEIGHT: u16 = 10;
+pub const MIN_HEIGHT: u16 = 3;
+pub const MAX_HEIGHT: u16 = 8;
 const HISTORY_CAP: usize = 50;
 
 impl ComposerState {
@@ -20,10 +20,10 @@ impl ComposerState {
         }
     }
 
-    /// Recompute visible height from content (5..=10 rows; borders+padding included).
+    /// Recompute visible height from content (3..=8 rows; borders included).
     pub fn reflow(&mut self, inner_width: u16) {
         let lines = visible_line_count(&self.text, inner_width.max(1));
-        // +2 for top/bottom padding inside the bordered box.
+        // +2 for the top and bottom border.
         let needed = (lines as u16).saturating_add(2);
         self.height = needed.clamp(MIN_HEIGHT, MAX_HEIGHT);
         self.ensure_cursor_visible(inner_width.max(1));
