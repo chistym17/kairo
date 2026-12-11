@@ -41,8 +41,10 @@ export function emptySession(mode: Mode = "agent"): SessionState {
 
 export type SessionAction =
   | { type: "set_mode"; mode: Mode }
+  | { type: "hydrate"; state: SessionState }
   | { type: "send"; content: string }
   | { type: "assistant"; content: string }
+  | { type: "assistant_delta"; content: string }
   | { type: "activity"; activity: ActivityItem }
   | {
       type: "activity_done";
@@ -51,6 +53,7 @@ export type SessionAction =
       status?: "done" | "failed";
     }
   | { type: "plan"; plan: PlanStep[] }
+  | { type: "change"; path: string }
   | { type: "approval"; request: ApprovalRequest }
   | { type: "resolve_approval"; resolution: string }
   | { type: "changes"; changes: Change[] }
@@ -68,6 +71,8 @@ export function sessionReducer(
   switch (action.type) {
     case "set_mode":
       return { ...state, mode: action.mode };
+    case "hydrate":
+      return action.state;
     case "send":
       return {
         ...state,
@@ -98,6 +103,24 @@ export function sessionReducer(
           },
         ],
       };
+    case "assistant_delta": {
+      const timeline = [...state.timeline];
+      const last = timeline[timeline.length - 1];
+      if (last?.kind === "message" && last.role === "assistant") {
+        timeline[timeline.length - 1] = {
+          ...last,
+          content: last.content + action.content,
+        };
+      } else {
+        timeline.push({
+          kind: "message",
+          id: uid(),
+          role: "assistant",
+          content: action.content,
+        });
+      }
+      return { ...state, timeline };
+    }
     case "activity":
       return {
         ...state,
@@ -127,6 +150,16 @@ export function sessionReducer(
       };
     case "plan":
       return { ...state, plan: action.plan };
+    case "change":
+      return state.changes.some((change) => change.path === action.path)
+        ? state
+        : {
+            ...state,
+            changes: [
+              ...state.changes,
+              { path: action.path, added: 0, removed: 0 },
+            ],
+          };
     case "approval":
       return {
         ...state,
@@ -154,7 +187,20 @@ export function sessionReducer(
         ),
       };
     case "changes":
-      return { ...state, changes: action.changes };
+      return {
+        ...state,
+        changes: action.changes,
+        timeline: state.timeline.map((item) => {
+          if (item.kind !== "result") return item;
+          const changed = item.result.changed.map((change) => {
+            const match = action.changes.find(
+              (candidate) => candidate.path === change.path,
+            );
+            return match ?? change;
+          });
+          return { ...item, result: { ...item.result, changed } };
+        }),
+      };
     case "verification":
       return {
         ...state,

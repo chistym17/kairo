@@ -1,4 +1,4 @@
-import type { SessionState, SidebarTab } from "../lib/types";
+import type { SessionState, SessionSummary, SidebarTab } from "../lib/types";
 import { MOCK_BRANCH, MOCK_MODEL, MOCK_SESSIONS } from "../lib/mock";
 import { formatTokens } from "../lib/format";
 
@@ -174,12 +174,14 @@ export function CompactPlan({ state, onOpen }: CompactPlanProps) {
 
 interface SessionsDrawerProps {
   open: boolean;
+  sessions?: SessionSummary[];
   onClose: () => void;
   onSelect: (id: string) => void;
 }
 
 export function SessionsDrawer({
   open,
+  sessions = MOCK_SESSIONS,
   onClose,
   onSelect,
 }: SessionsDrawerProps) {
@@ -198,7 +200,8 @@ export function SessionsDrawer({
           <button onClick={onClose}>close · esc</button>
         </div>
         <div className="rail-drawer-body" style={{ padding: "14px" }}>
-          {MOCK_SESSIONS.map((session) => (
+          {sessions.length === 0 && <p className="dim">No sessions yet.</p>}
+          {sessions.map((session) => (
             <button
               key={session.id}
               className="session-row"

@@ -1,22 +1,95 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppHeader } from "../components/AppHeader";
 import { CommandPalette } from "../components/CommandPalette";
+import {
+  errorMessage,
+  frontendMode,
+  KairoApiError,
+  kairoClient,
+} from "../lib/kairoClient";
 import {
   MOCK_BRANCH,
   MOCK_MODEL,
   MOCK_WORKSPACE,
   RECENT_WORKSPACES,
 } from "../lib/mock";
-import type { Mode } from "../lib/types";
+import { toSessionSummary } from "../lib/summaries";
+import type { Mode, SessionSummary } from "../lib/types";
 
 export function Welcome() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("agent");
   const [workspace, setWorkspace] = useState(MOCK_WORKSPACE);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<SessionSummary[]>([]);
+  const touched = useRef(false);
 
-  const open = () => navigate(`/s/demo?mode=${mode}`);
+  useEffect(() => {
+    if (frontendMode === "mock") return;
+    let cancelled = false;
+
+    void kairoClient
+      .health()
+      .then((health) => {
+        if (!cancelled && !touched.current) {
+          setWorkspace(health.workspace);
+        }
+      })
+      .catch(() => {
+        // The Open action will surface the real error.
+      });
+
+    void kairoClient
+      .listSessions()
+      .then((list) => {
+        if (!cancelled) setRecent(list.map(toSessionSummary));
+      })
+      .catch(() => {
+        // Recent sessions are optional here.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const open = async (targetMode: Mode = mode, targetWorkspace = workspace) => {
+    if (frontendMode === "mock") {
+      navigate(`/s/demo?mode=${targetMode}`);
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    try {
+      const session = await kairoClient.createSession({
+        workspace: targetWorkspace,
+        mode: targetMode,
+      });
+      navigate(`/s/${session.id}`);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  const resume = async (sessionId: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await kairoClient.createSession({ sessionId });
+    } catch (err) {
+      if (!(err instanceof KairoApiError && err.code === "session_running")) {
+        setError(errorMessage(err));
+        setBusy(false);
+        return;
+      }
+    }
+    navigate(`/s/${sessionId}`);
+  };
 
   return (
     <div className="app-shell">
@@ -25,6 +98,7 @@ export function Welcome() {
         branch={MOCK_BRANCH}
         mode={mode}
         model={MOCK_MODEL}
+        connected={frontendMode === "mock" || !error}
         onSearch={() => setPaletteOpen(true)}
       />
       <main className="welcome">
@@ -51,13 +125,23 @@ export function Welcome() {
               id="workspace"
               className="field"
               value={workspace}
-              onChange={(event) => setWorkspace(event.target.value)}
+              onChange={(event) => {
+                touched.current = true;
+                setWorkspace(event.target.value);
+              }}
               spellCheck={false}
             />
-            <button className="btn-primary" onClick={open}>
-              Open<kbd>↵</kbd>
+            <button
+              className="btn-primary"
+              onClick={() => void open()}
+              disabled={busy}
+            >
+              {busy ? "Opening…" : "Open"}
+              <kbd>↵</kbd>
             </button>
           </div>
+
+          {error && <div className="pending-banner danger">{error}</div>}
 
           <div className="mode-row">
             <button
@@ -77,28 +161,53 @@ export function Welcome() {
             </span>
           </div>
 
-          <h2 className="section-label">Recent workspaces</h2>
-          <div className="recent-list">
-            {RECENT_WORKSPACES.map((recent) => (
-              <button
-                key={recent.path}
-                className="recent-item"
-                onClick={open}
-              >
-                <span className="path mono">{recent.path}</span>
-                <span className="when">{recent.when}</span>
-                <span className="arrow">→</span>
-              </button>
-            ))}
-          </div>
+          {frontendMode === "mock" ? (
+            <>
+              <h2 className="section-label">Recent workspaces</h2>
+              <div className="recent-list">
+                {RECENT_WORKSPACES.map((item) => (
+                  <button
+                    key={item.path}
+                    className="recent-item"
+                    onClick={() => void open(mode, item.path)}
+                  >
+                    <span className="path mono">{item.path}</span>
+                    <span className="when">{item.when}</span>
+                    <span className="arrow">→</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="section-label">Recent sessions</h2>
+              <div className="recent-list">
+                {recent.length === 0 && (
+                  <p className="dim">No saved sessions yet.</p>
+                )}
+                {recent.slice(0, 6).map((item) => (
+                  <button
+                    key={item.id}
+                    className="recent-item"
+                    onClick={() => void resume(item.id)}
+                    disabled={busy}
+                  >
+                    <span className="path mono">{item.title}</span>
+                    <span className="when">{item.workspace}</span>
+                    <span className="arrow">→</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </main>
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        onMode={setMode}
+        onMode={(next) => setMode(next)}
         onSessions={() => navigate("/sessions")}
-        onNew={open}
+        onNew={() => void open()}
       />
     </div>
   );

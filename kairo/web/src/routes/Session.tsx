@@ -7,6 +7,13 @@ import { DiffDrawer } from "../components/DiffDrawer";
 import { RailsDrawer, CompactPlan, RailPanel, SessionsDrawer } from "../components/Rails";
 import { StepStrip } from "../components/StepStrip";
 import { Transcript } from "../components/Transcript";
+import { countDiff, parseDiff } from "../lib/events";
+import {
+  errorMessage,
+  frontendMode,
+  KairoApiError,
+  kairoClient,
+} from "../lib/kairoClient";
 import {
   MOCK_BRANCH,
   MOCK_DIFF,
@@ -16,8 +23,16 @@ import {
   MOCK_SESSIONS,
   MOCK_WORKSPACE,
 } from "../lib/mock";
+import { useLiveSession } from "../lib/useLiveSession";
 import { useSession } from "../lib/session";
-import type { Mode, SidebarTab } from "../lib/types";
+import { toSessionSummary } from "../lib/summaries";
+import type {
+  DiffLine,
+  Mode,
+  SessionState,
+  SessionSummary,
+  SidebarTab,
+} from "../lib/types";
 
 interface SessionProps {
   demo?: boolean;
@@ -25,26 +40,212 @@ interface SessionProps {
 
 export function Session({ demo: demoProp = false }: SessionProps) {
   const { id } = useParams();
-  const [params] = useSearchParams();
+  const useMock = demoProp || id === "demo" || frontendMode === "mock";
+
+  if (useMock) return <DemoSession />;
+  if (!id) return <DemoSession />;
+  return <LiveSession id={id} />;
+}
+
+interface SessionController {
+  state: SessionState;
+  send: (text: string) => void;
+  approve: (kind: "once" | "task") => void;
+  reject: () => void;
+  stop: () => void;
+  setMode: (mode: Mode) => void;
+}
+
+interface SessionScreenProps {
+  session: SessionController;
+  activeId?: string;
+  workspace: string;
+  branch: string;
+  model: string;
+  connected: boolean;
+  notice: string | null;
+  error: string | null;
+  sessions: SessionSummary[];
+  demo: boolean;
+  onNew: () => void;
+  onSelectSession: (id: string) => void;
+  onSessionsPage: () => void;
+  onDiffRequest?: (path: string) => Promise<DiffLine[]>;
+}
+
+function DemoSession() {
   const navigate = useNavigate();
-  const demo = demoProp || id === "demo";
+  const [params] = useSearchParams();
   const initialMode: Mode = params.get("mode") === "ask" ? "ask" : "agent";
   const session = useSession(initialMode);
-
-  const [tab, setTab] = useState<SidebarTab>("plan");
-  const [railOpen, setRailOpen] = useState(false);
-  const [sessionsOpen, setSessionsOpen] = useState(false);
-  const [diffOpen, setDiffOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const sendRef = useRef(session.send);
   sendRef.current = session.send;
 
   useEffect(() => {
-    if (!demo) return;
     const timer = window.setTimeout(() => sendRef.current(MOCK_PROMPT), 700);
     return () => window.clearTimeout(timer);
-  }, [demo]);
+  }, []);
+
+  return (
+    <SessionScreen
+      session={session}
+      workspace={MOCK_WORKSPACE}
+      branch={MOCK_BRANCH}
+      model={MOCK_MODEL}
+      connected
+      notice={null}
+      error={null}
+      sessions={MOCK_SESSIONS}
+      demo
+      onNew={() => {
+        session.reset();
+        navigate("/s/demo");
+      }}
+      onSelectSession={(id) => navigate(`/s/${id}`)}
+      onSessionsPage={() => navigate("/sessions")}
+    />
+  );
+}
+
+function LiveSession({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const session = useLiveSession(id);
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void kairoClient
+      .listSessions()
+      .then((list) => {
+        if (!cancelled) setSessions(list.map(toSessionSummary));
+      })
+      .catch(() => {
+        // The session itself still works; the drawer just stays empty.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  const openExisting = async (sessionId: string) => {
+    if (sessionId === id) return;
+    setResumeError(null);
+    try {
+      await kairoClient.createSession({ sessionId });
+    } catch (error) {
+      if (!(error instanceof KairoApiError && error.code === "session_running")) {
+        setResumeError(errorMessage(error));
+        return;
+      }
+    }
+    navigate(`/s/${sessionId}`);
+  };
+
+  const notice =
+    session.status === "connecting"
+      ? "Connecting to session…"
+      : session.status === "reconnecting"
+        ? "Reconnecting…"
+        : session.status === "offline"
+          ? "Session offline. Is `kairo serve` still running?"
+          : null;
+
+  return (
+    <SessionScreen
+      session={session}
+      activeId={id}
+      workspace={session.info.workspace || "…"}
+      branch="—"
+      model={session.info.model || "…"}
+      connected={session.status === "live"}
+      notice={notice}
+      error={resumeError ?? session.error}
+      sessions={sessions}
+      demo={false}
+      onNew={() => navigate("/")}
+      onSelectSession={(sessionId) => void openExisting(sessionId)}
+      onSessionsPage={() => navigate("/sessions")}
+      onDiffRequest={(path) => kairoClient.diff(id, path).then(parseDiff)}
+    />
+  );
+}
+
+function SessionScreen({
+  session,
+  activeId,
+  workspace,
+  branch,
+  model,
+  connected,
+  notice,
+  error,
+  sessions,
+  demo,
+  onNew,
+  onSelectSession,
+  onSessionsPage,
+  onDiffRequest,
+}: SessionScreenProps) {
+  const [tab, setTab] = useState<SidebarTab>("plan");
+  const [railOpen, setRailOpen] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [diffOpen, setDiffOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [diff, setDiff] = useState<{
+    path: string;
+    added: number;
+    removed: number;
+    lines: DiffLine[];
+  } | null>(null);
+
+  const closeOverlays = () => {
+    setPaletteOpen(false);
+    setDiffOpen(false);
+    setRailOpen(false);
+    setSessionsOpen(false);
+  };
+
+  const openDiff = async () => {
+    const pending = session.state.pendingApproval;
+    if (pending) {
+      setDiff({
+        path: pending.path || "proposed change",
+        added: pending.added,
+        removed: pending.removed,
+        lines: pending.diff,
+      });
+      setDiffOpen(true);
+      return;
+    }
+
+    const change = session.state.changes[0];
+    if (!change) {
+      setDiff(null);
+      setDiffOpen(true);
+      return;
+    }
+
+    if (onDiffRequest) {
+      try {
+        const lines = await onDiffRequest(change.path);
+        const counts = countDiff(lines);
+        setDiff({ path: change.path, ...counts, lines });
+      } catch {
+        setDiff({
+          path: change.path,
+          added: change.added,
+          removed: change.removed,
+          lines: [],
+        });
+      }
+    } else {
+      const counts = countDiff(MOCK_DIFF);
+      setDiff({ path: MOCK_FILE, ...counts, lines: MOCK_DIFF });
+    }
+    setDiffOpen(true);
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -58,10 +259,7 @@ export function Session({ demo: demoProp = false }: SessionProps) {
       }
       if (event.key === "Escape") {
         if (paletteOpen || diffOpen || railOpen || sessionsOpen) {
-          setPaletteOpen(false);
-          setDiffOpen(false);
-          setRailOpen(false);
-          setSessionsOpen(false);
+          closeOverlays();
           return;
         }
         if (session.state.phase === "running") {
@@ -90,41 +288,29 @@ export function Session({ demo: demoProp = false }: SessionProps) {
         key === "d" &&
         (session.state.changes.length > 0 || session.state.pendingApproval)
       ) {
-        setDiffOpen(true);
+        void openDiff();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [
-    paletteOpen,
-    diffOpen,
-    railOpen,
-    sessionsOpen,
-    session.state.pendingApproval,
-    session.state.phase,
-    session.state.changes.length,
-    session.approve,
-    session.reject,
-    session.stop,
-  ]);
+  });
 
   const handleNew = () => {
-    session.reset();
-    setRailOpen(false);
-    setSessionsOpen(false);
-    setDiffOpen(false);
-    setPaletteOpen(false);
+    closeOverlays();
+    onNew();
   };
 
   const pending = session.state.pendingApproval;
+  const drawerDiff = diff ?? { path: "", added: 0, removed: 0, lines: [] };
 
   return (
     <div className="app-shell">
       <AppHeader
-        workspace={MOCK_WORKSPACE}
-        branch={MOCK_BRANCH}
+        workspace={workspace}
+        branch={branch}
         mode={session.state.mode}
-        model={MOCK_MODEL}
+        model={model}
+        connected={connected}
         onMenu={() => {
           setPaletteOpen(false);
           setDiffOpen(false);
@@ -139,17 +325,19 @@ export function Session({ demo: demoProp = false }: SessionProps) {
       />
       <div className="workbench">
         <aside className="rail rail-left">
-          <div className="rail-title mono">wildlife-api</div>
-          <div className="rail-sub mono">{MOCK_WORKSPACE}</div>
+          <div className="rail-title mono">
+            {demo ? "wildlife-api" : (workspace.split("/").pop() || "workspace")}
+          </div>
+          <div className="rail-sub mono">{workspace}</div>
           <button className="new-session" onClick={handleNew}>
             New session<kbd>n</kbd>
           </button>
           <div style={{ marginTop: 14 }}>
-            {MOCK_SESSIONS.map((item) => (
+            {sessions.map((item) => (
               <button
                 key={item.id}
-                className={`rail-session ${item.id === id ? "active" : ""}`}
-                onClick={() => navigate(`/s/${item.id}`)}
+                className={`rail-session ${item.id === activeId ? "active" : ""}`}
+                onClick={() => onSelectSession(item.id)}
               >
                 {item.title}
               </button>
@@ -168,14 +356,18 @@ export function Session({ demo: demoProp = false }: SessionProps) {
             state={session.state}
             onApprove={session.approve}
             onReject={session.reject}
-            onDiff={() => setDiffOpen(true)}
+            onDiff={() => void openDiff()}
           />
+
+          {notice && <div className="pending-banner">{notice}</div>}
 
           {pending && (
             <div className="pending-banner">
               <span>
                 Kairo is blocked, waiting for approval to edit{" "}
-                <span className="mono">{MOCK_FILE.split("/").pop()}</span>
+                <span className="mono">
+                  {pending.path.split("/").pop() || "workspace"}
+                </span>
               </span>
               <span className="spacer" />
               <button
@@ -190,9 +382,9 @@ export function Session({ demo: demoProp = false }: SessionProps) {
             </div>
           )}
 
-          {session.state.error && (
+          {(session.state.error || error) && (
             <div className="pending-banner danger">
-              {session.state.error}
+              {session.state.error || error}
             </div>
           )}
 
@@ -222,22 +414,23 @@ export function Session({ demo: demoProp = false }: SessionProps) {
       />
       <SessionsDrawer
         open={sessionsOpen}
+        sessions={sessions}
         onClose={() => setSessionsOpen(false)}
-        onSelect={(sessionId) => navigate(`/s/${sessionId}`)}
+        onSelect={onSelectSession}
       />
       <DiffDrawer
         open={diffOpen}
-        path={MOCK_FILE}
-        added={2}
-        removed={2}
-        lines={MOCK_DIFF}
+        path={drawerDiff.path}
+        added={drawerDiff.added}
+        removed={drawerDiff.removed}
+        lines={drawerDiff.lines}
         onClose={() => setDiffOpen(false)}
       />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         onMode={session.setMode}
-        onSessions={() => navigate("/sessions")}
+        onSessions={onSessionsPage}
         onNew={handleNew}
       />
     </div>
