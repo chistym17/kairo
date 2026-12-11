@@ -16,6 +16,8 @@ use tokio::sync::broadcast;
 use crate::api::{
     AgentEvent, AgentMode, AgentSession, ApprovalRequest, EditPolicy, EventStream, PlanStep,
 };
+use crate::authorization::ApprovalDecision;
+use crate::session::{Message as SessionMessage, Session};
 
 use super::events::{self, EventEnvelope, BUFFER_CAPACITY};
 
@@ -46,6 +48,113 @@ impl SessionRegistry {
             .get(id)
             .cloned()
     }
+
+    pub fn remove(&self, id: &str) -> Option<Arc<SessionHandle>> {
+        self.inner
+            .lock()
+            .expect("session registry mutex poisoned")
+            .remove(id)
+    }
+}
+
+/// Snapshot state restored from a persisted session on resume.
+#[derive(Debug, Default)]
+pub struct SessionSeed {
+    pub messages: Vec<Message>,
+    pub plan: Option<PlanSnapshot>,
+    pub changes: Vec<ChangeEntry>,
+    pub verification: Vec<VerificationEntry>,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+}
+
+impl SessionSeed {
+    pub fn from_session(session: &Session) -> Self {
+        let messages = session
+            .messages
+            .iter()
+            .filter_map(|message| match message {
+                SessionMessage::User { content } => Some(Message {
+                    role: "user".to_string(),
+                    content: content.clone(),
+                    ts: session.updated_at.clone(),
+                }),
+                SessionMessage::Assistant { content } => {
+                    // Runtime bookkeeping ("Session update: Authorization…")
+                    // is model context, not conversation.
+                    if content.starts_with("Session update:") {
+                        return None;
+                    }
+                    Some(Message {
+                        role: "assistant".to_string(),
+                        content: content.clone(),
+                        ts: session.updated_at.clone(),
+                    })
+                }
+                SessionMessage::Summary { content } => Some(Message {
+                    role: "assistant".to_string(),
+                    content: content.clone(),
+                    ts: session.updated_at.clone(),
+                }),
+                SessionMessage::Tool { .. } => None,
+            })
+            .collect();
+
+        let plan = session.task.plan.as_ref().map(|plan| PlanSnapshot {
+            objective: plan.objective.clone(),
+            steps: plan
+                .steps
+                .iter()
+                .map(|step| PlanStep {
+                    text: step.text.clone(),
+                    done: step.done,
+                })
+                .collect(),
+        });
+
+        let changes = session
+            .task
+            .modified_files
+            .iter()
+            .map(|path| ChangeEntry {
+                path: path.display().to_string(),
+                stats: String::new(),
+            })
+            .collect();
+
+        let verification = session
+            .task
+            .verification
+            .iter()
+            .map(|entry| VerificationEntry {
+                command: format!("{:?}", entry.kind),
+                success: matches!(
+                    entry.status,
+                    crate::verification::VerificationStatus::Passed
+                ),
+                summary: entry.summary.clone(),
+            })
+            .collect();
+
+        Self {
+            messages,
+            plan,
+            changes,
+            verification,
+            created_at: Some(session.created_at.clone()),
+            updated_at: Some(session.updated_at.clone()),
+        }
+    }
+}
+
+/// Why an approval decision could not be applied.
+#[derive(Debug)]
+pub enum ApprovalError {
+    /// No approval is pending, or another client already decided.
+    Stale,
+    /// The id does not match the pending approval.
+    Unknown,
+    Internal(String),
 }
 
 /// One live agent session plus its fan-out state.
@@ -66,6 +175,7 @@ impl SessionHandle {
         mode: AgentMode,
         edit_policy: EditPolicy,
         model: String,
+        seed: SessionSeed,
     ) -> Result<Arc<Self>> {
         let id = session.session_id().to_string();
         let stream = session
@@ -73,6 +183,8 @@ impl SessionHandle {
             .context("failed to subscribe to the agent session")?;
 
         let now = events::timestamp();
+        let created_at = seed.created_at.clone().unwrap_or_else(|| now.clone());
+        let updated_at = seed.updated_at.clone().unwrap_or_else(|| now.clone());
         let snapshot = SessionSnapshot {
             id: id.clone(),
             workspace: workspace.display().to_string(),
@@ -81,15 +193,15 @@ impl SessionHandle {
             model: model.clone(),
             running: false,
             pending_approval: None,
-            messages: Vec::new(),
-            plan: None,
-            changes: Vec::new(),
-            verification: Vec::new(),
+            messages: seed.messages,
+            plan: seed.plan,
+            changes: seed.changes,
+            verification: seed.verification,
             usage: UsageSnapshot::default(),
             last_error: None,
             last_seq: 0,
-            created_at: now.clone(),
-            updated_at: now,
+            created_at,
+            updated_at,
             assistant_open: false,
         };
 
@@ -155,6 +267,75 @@ impl SessionHandle {
             Some(result) => result,
             None => Err(anyhow!("agent session command queue is unexpectedly full")),
         }
+    }
+
+    /// Switch Ask ↔ Agent without restarting the session.
+    pub fn set_mode(&self, mode: AgentMode) -> Result<EditPolicy> {
+        let edit_policy = {
+            let guard = self
+                .session
+                .lock()
+                .map_err(|_| anyhow!("agent session mutex poisoned"))?;
+            guard.set_mode(mode)?;
+            guard.edit_policy()
+        };
+
+        let mut view = self.view.write().expect("session view lock poisoned");
+        view.mode = mode.as_str().to_string();
+        view.edit_policy = edit_policy.as_str().to_string();
+        view.updated_at = events::timestamp();
+        Ok(edit_policy)
+    }
+
+    /// Ask the current turn to stop after the current step.
+    pub fn request_stop(&self) -> Result<()> {
+        let guard = self
+            .session
+            .lock()
+            .map_err(|_| anyhow!("agent session mutex poisoned"))?;
+        guard.request_stop();
+        Ok(())
+    }
+
+    /// Apply a decision to the pending approval. First writer wins.
+    pub fn resolve_approval(
+        &self,
+        approval_id: &str,
+        decision: ApprovalDecision,
+    ) -> std::result::Result<(), ApprovalError> {
+        {
+            let mut view = self.view.write().expect("session view lock poisoned");
+            match view.pending_approval.as_ref() {
+                None => return Err(ApprovalError::Stale),
+                Some(pending) if pending.id != approval_id => return Err(ApprovalError::Unknown),
+                Some(_) => {
+                    view.pending_approval = None;
+                    view.updated_at = events::timestamp();
+                }
+            }
+        }
+
+        let guard = self
+            .session
+            .lock()
+            .map_err(|_| ApprovalError::Internal("agent session mutex poisoned".into()))?;
+        let result = match decision {
+            ApprovalDecision::ApproveOnce => poll_once(guard.approve(approval_id)),
+            ApprovalDecision::ApproveForTask => poll_once(guard.approve_for_task(approval_id)),
+            ApprovalDecision::Reject => poll_once(guard.reject(approval_id)),
+        };
+        match result {
+            Some(Ok(())) => Ok(()),
+            Some(Err(error)) => Err(ApprovalError::Internal(format!("{error:#}"))),
+            None => Err(ApprovalError::Internal(
+                "approval queue is unexpectedly full".into(),
+            )),
+        }
+    }
+
+    /// Shared handle for blocking shutdown off the async runtime.
+    pub fn session_arc(&self) -> Arc<Mutex<AgentSession>> {
+        Arc::clone(&self.session)
     }
 
     fn record(&self, event: AgentEvent) {
@@ -545,5 +726,53 @@ mod tests {
     #[test]
     fn poll_once_resolves_immediately_ready_futures() {
         assert_eq!(poll_once(std::future::ready(7)), Some(7));
+    }
+
+    #[test]
+    fn seed_hydrates_messages_plan_and_changes() {
+        use crate::session::{Message as StoredMessage, Session, SessionSettings};
+        use crate::state::plan::{AgentPlan, PlanStep as StoredStep};
+
+        let mut session = Session::new(
+            "/tmp",
+            SessionSettings {
+                model_id: "m".into(),
+                max_steps: 5,
+                edit_policy: crate::authorization::EditPolicy::ConfirmBeforeFirstEdit,
+            },
+        );
+        session.messages.push(StoredMessage::user("fix the tests"));
+        session.messages.push(StoredMessage::assistant("on it"));
+        session
+            .messages
+            .push(StoredMessage::tool("read_file", "ok"));
+        session.messages.push(StoredMessage::assistant(
+            "Session update: Authorization changed.",
+        ));
+        session.task.plan = Some(AgentPlan {
+            id: "plan".into(),
+            version: 2,
+            objective: "fix tests".into(),
+            steps: vec![StoredStep {
+                text: "patch".into(),
+                done: true,
+            }],
+            status: Default::default(),
+            constraints: Vec::new(),
+        });
+        session
+            .task
+            .modified_files
+            .push(PathBuf::from("src/lib.rs"));
+
+        let seed = SessionSeed::from_session(&session);
+        assert_eq!(seed.messages.len(), 2);
+        assert_eq!(seed.messages[0].role, "user");
+        assert_eq!(seed.messages[1].role, "assistant");
+        let plan = seed.plan.expect("plan hydrated");
+        assert_eq!(plan.objective, "fix tests");
+        assert_eq!(plan.steps[0].text, "patch");
+        assert_eq!(seed.changes.len(), 1);
+        assert_eq!(seed.changes[0].path, "src/lib.rs");
     }
 }

@@ -14,6 +14,7 @@ mod events;
 mod routes;
 mod sessions;
 mod static_files;
+mod workspace;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

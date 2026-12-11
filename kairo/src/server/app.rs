@@ -57,12 +57,24 @@ pub fn build_router(options: &ServeOptions, token: String) -> Router {
 
     let api: Router<Arc<AppState>> = Router::new()
         .route("/health", get(routes::health::health))
-        .route("/sessions", post(routes::sessions::create))
+        .route(
+            "/sessions",
+            get(routes::sessions::list).post(routes::sessions::create),
+        )
         .route("/sessions/{id}", get(routes::sessions::show))
         .route(
             "/sessions/{id}/messages",
             post(routes::sessions::send_message),
         )
+        .route("/sessions/{id}/mode", post(routes::sessions::update_mode))
+        .route("/sessions/{id}/stop", post(routes::sessions::stop))
+        .route(
+            "/sessions/{id}/approvals/{aid}",
+            post(routes::sessions::decide_approval),
+        )
+        .route("/sessions/{id}/changes", get(routes::sessions::changes))
+        .route("/sessions/{id}/diff", get(routes::sessions::diff))
+        .route("/sessions/{id}/shutdown", post(routes::sessions::shutdown))
         .route("/sessions/{id}/events", get(routes::sessions::events))
         .route_layer(middleware::from_fn_with_state(
             Arc::clone(&state),
