@@ -76,7 +76,7 @@ export function Sessions() {
     <div className="app-shell">
       <AppHeader
         workspace={frontendMode === "mock" ? MOCK_WORKSPACE : sessions[0]?.workspace ?? "…"}
-        branch={MOCK_BRANCH}
+        branch={frontendMode === "mock" ? MOCK_BRANCH : "—"}
         mode="agent"
         model={MOCK_MODEL}
         connected={!error}

@@ -2,16 +2,16 @@
 
 ## 1. Summary
 
-Built the Kairo web frontend as a Vite + React + TypeScript app in `kairo/web/`.
-It reproduces the `kairo-minimal.html` visual language and runs the complete
-mock flow: welcome → session → explore → plan → approval → diff → verify →
-result.
+Built the Kairo web frontend as a Vite + React + TypeScript app in `kairo/web/`
+and wired it to the real `kairo serve` backend.
 
-- Mock data only; no backend, SSE, auth, or provider calls.
+- Live mode is the default: REST commands plus an SSE event stream.
+- `/demo` and `VITE_KAIRO_MODE=mock` keep the complete mock flow
+  (welcome → session → explore → plan → approval → diff → verify → result).
+- Real sessions support create/resume, approvals, changes, git diffs, stop,
+  mode switching, refresh hydration, and reconnect.
 - One clean token set; no prototype CSS layering.
 - Responsive at 1440, 1024, and 390.
-- Welcome and session screens, ask/agent modes, reject, stop, diff drawer,
-  command palette, sessions drawer, settings.
 - Build, lint, unit tests, and Lighthouse pass.
 
 ## 2. Phase status
@@ -24,7 +24,9 @@ result.
 | 3 Interactions | done | Mock engine, approval, reject, stop, ask, palette |
 | 4 Responsive/a11y | done | 1440/1024/390, mobile drawers, focus, reduced motion |
 | 5 Visual QA/report | done | Screenshots, README, this report |
-| 6 API adapter | not started | Intentionally deferred; mock remains default |
+| 6 API client + SSE | done | `kairoClient`, `events`, `useLiveSession`, reconnect |
+| 7 Backend integration | done | create/resume, approvals, diff, changes, shutdown |
+| 8 Hardening | done | auth/path/race/timeout tests, embedded release assets |
 
 ## 3. File tree
 
@@ -61,9 +63,15 @@ kairo/web/
     lib/
       format.ts
       mock.ts
+      kairoClient.ts
+      events.ts
+      useLiveSession.ts
+      summaries.ts
       session.ts
       session.test.ts
+      events.test.ts
       types.ts
+    vite-env.d.ts
     routes/
       Session.tsx
       Sessions.tsx
@@ -76,11 +84,22 @@ kairo/web/
 ```bash
 cd kairo/web
 npm install
-npm run dev      # http://127.0.0.1:5173
+npm run dev      # http://127.0.0.1:5173 (visit :4317 once for the cookie)
 npm run build
 npm test
 npm run lint
 ```
+
+Real backend:
+
+```bash
+cd kairo
+cargo run --bin kairo -- serve --workspace .. --port 4317 --no-open
+# open the printed token URL
+```
+
+`VITE_KAIRO_MODE=mock npm run build` forces the mock engine; `/demo` always
+uses it.
 
 ## 5. Screenshots
 
@@ -93,6 +112,8 @@ npm run lint
 | Result, 1440 | `docs/screens/wideResult.jpg` |
 | Result, 390 | `docs/screens/narrowResult.jpg` |
 | Welcome, 390 | `docs/screens/welcomeNarrow.jpg` |
+| Live server, welcome | `docs/screens/serve-welcome.jpg` |
+| Live server, resumed session | `docs/screens/serve-session.jpg` |
 
 ## 6. Test results
 
@@ -100,21 +121,24 @@ npm run lint
 |---|---|
 | `npm run build` | pass |
 | `npm run lint` (`tsc --noEmit`) | pass |
-| `npm test` | 6 tests pass |
-| Lighthouse (welcome) | Accessibility 100, Best Practices 100, SEO 100 |
-| Console errors | none in the tested flows |
+| `npm test` | 14 tests pass (reducer + event mapping) |
+| `cargo test -p kairo` | 479 lib + 8 HTTP integration + runtime suites pass |
+| Lighthouse (welcome + live session) | Accessibility 100, Best Practices 100, SEO 100 |
+| Bundle | 473.9 kB JS (147.4 kB gzip), 16.6 kB CSS |
+| Console errors | none in normal live flows |
 
-Manual flows tested in the browser:
-- Welcome → Open → demo run.
-- Approval → Approve once → verify → result.
-- Approval → Reject → rejected result.
-- Running → Esc → stopped result.
-- `d` at approval → diff drawer → Esc close.
-- `⌘K` command palette.
-- Menu → sessions drawer.
-- `/sessions`, `/settings`, `/s/example` empty state.
-- Ask mode: no approval, answer only.
+Manual flows tested in the browser (live server):
+- Welcome → health workspace → Open → real session.
+- Ask flow (`pong` answer, result card).
+- Reload restores messages/usage from the snapshot.
+- Agent flow: approval → preview diff → approve once → tools → result.
+- Changes tab (`+1 −0`) and live git diff drawer.
+- Shutdown → offline banner → resume from Recent Sessions.
+- Reconnect through a restartable proxy: “Reconnecting…” → “connected” → new
+  live turn.
+- Sessions and Settings pages against real data.
 - 1440, 1024, 390 layouts.
+- `/demo` still runs the mock flow.
 
 ## 7. Design decisions and deviations
 
@@ -137,29 +161,65 @@ Manual flows tested in the browser:
 
 ## 8. Known issues
 
-- Mock only: no `kairo serve`, SSE, real sessions, or persistence.
-- Reload resets the session to the welcome screen.
-- Code blocks have no syntax highlighting.
+- Code blocks have no syntax highlighting (Shiki deferred).
 - Approval diff scrolls horizontally on 390.
-- Fonts load from Google Fonts; self-host for offline/local-first use.
+- Fonts load from Google Fonts; self-host for fully offline/local-first use.
 - Rail and sessions drawers focus the first control but do not trap focus.
-- No Playwright test yet; only reducer unit tests and manual browser checks.
-- No real token streaming; the mock reveals text in steps.
+- No Playwright test yet; reducer/event tests plus manual browser checks.
+- No true token streaming; assistant text arrives per model turn.
+- Rejection shows a session error banner because the runtime emits an
+  authorization error; this is kept so approval timeouts stay visible.
+- The header branch is “—” because the API does not expose the git branch.
 
-## 9. What remains before the real backend
+## 9. Backend wiring (implemented)
 
-1. Implement `KairoClient` and `useSessionEvents` against `kairo serve` SSE.
-2. Persist/rehydrate session snapshots and reconnect with `since=`.
-3. Map real `AgentEvent`s into the existing reducer.
-4. Add auth token handling and workspace validation.
-5. Self-host fonts.
-6. Add Shiki and Playwright coverage.
-7. Embed `web/dist` in the Rust binary (server work).
+Client: `src/lib/kairoClient.ts` wraps `/api/*` with the HttpOnly cookie (or
+`VITE_KAIRO_TOKEN`), including create/resume, snapshot, send, mode, stop,
+approvals, changes, diff, list, shutdown, and health.
 
-## 10. Compliance
+Live session: `src/lib/useLiveSession.ts` loads the snapshot, hydrates the
+reducer, opens `EventSource` with `since=last_seq`, ignores duplicate `seq`,
+refetches on `replay_truncated`/errors, and marks offline on `end`.
+`src/lib/events.ts` maps events and parses diff previews; `src/lib/session.ts`
+adds `hydrate`, `assistant_delta`, and `change` actions.
 
-- Only `kairo/web/` was created/modified.
+Screens:
+- Welcome: health workspace, create or resume, recent sessions.
+- Session: live approvals/commands, pending preview diff, live git diff drawer,
+  live sessions drawer.
+- Sessions: persisted list + resume.
+- Settings: live model/workspace/protocol.
+
+Auth/runtime: token URL → HttpOnly SameSite=Strict cookie; `/api/*` requires the
+cookie or `X-Kairo-Token`; loopback host/origin checks; release binaries serve
+embedded assets, no Node at runtime.
+
+## 10. Audit (Phase 7)
+
+Run against the release binary serving embedded assets on
+`http://127.0.0.1:4317`:
+
+- Lighthouse welcome: Accessibility 100, Best Practices 100, SEO 100.
+- Lighthouse resumed live session: Accessibility 100, Best Practices 100,
+  SEO 100 (after fixing `--dim` contrast and the missing `<main>` landmark).
+- Console errors: none in the normal flow.
+- Network: only local API/SSE plus Google Fonts (external by design).
+- Bundle: 473.9 kB JS / 147.4 kB gzip; 16.6 kB CSS.
+- No console errors during Ask, resume, reconnect, approvals, or diff.
+- Release binary with `web/dist` removed still serves the full UI and assets.
+
+## 11. What remains
+
+1. Playwright coverage for live and demo flows.
+2. Self-host fonts.
+3. Shiki for code blocks.
+4. Focus trapping in drawers/palette.
+5. Optional true token streaming.
+6. Screenshot refresh after future design changes.
+
+## 12. Compliance
+
+- Frontend lives in `kairo/web/`; server work in `kairo/src/server/` and the CLI.
 - `kairo-minimal.html` was not modified (read-only reference).
-- No changes to `kairo/src/`, Rust, CLI, or root files.
-- No backend or API calls; Google Fonts loads at runtime. No secrets or telemetry.
-- No commits were made.
+- `/demo` and `VITE_KAIRO_MODE=mock` work without a backend.
+- No secrets or telemetry; Google Fonts still load at runtime.

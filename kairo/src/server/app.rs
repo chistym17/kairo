@@ -59,7 +59,7 @@ pub fn build_router_with(
     let model = crate::user_config::resolve_model(None, &provider);
     let dist = static_files::dist_dir();
 
-    if !dist.join("index.html").exists() {
+    if !static_files::has_index(&dist) {
         eprintln!(
             "[kairo] warning: web UI not found at {} — run `npm run build` in kairo/web",
             dist.display()
@@ -106,8 +106,8 @@ pub fn build_router_with(
     Router::new()
         .route("/", get(static_files::index))
         .nest("/api", api)
-        .nest_service("/assets", static_files::asset_service(&dist))
-        .nest_service("/robots.txt", static_files::robots_service(&dist))
+        .route("/assets/{*path}", get(static_files::asset))
+        .route("/robots.txt", get(static_files::robots))
         .fallback(static_files::spa_fallback)
         .layer(middleware::from_fn_with_state(
             Arc::clone(&state),

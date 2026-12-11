@@ -29,7 +29,7 @@ export function Settings() {
     <div className="app-shell">
       <AppHeader
         workspace={workspace}
-        branch={MOCK_BRANCH}
+        branch={frontendMode === "mock" ? MOCK_BRANCH : "—"}
         mode="agent"
         model={model}
         connected={frontendMode === "mock" || health !== null}

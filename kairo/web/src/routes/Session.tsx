@@ -345,7 +345,7 @@ function SessionScreen({
           </div>
         </aside>
 
-        <section className="center">
+        <main className="center">
           <StepStrip
             phase={session.state.phase}
             plan={session.state.plan}
@@ -398,7 +398,7 @@ function SessionScreen({
             onSend={session.send}
             onStop={session.stop}
           />
-        </section>
+        </main>
 
         <aside className="rail rail-right">
           <RailPanel state={session.state} tab={tab} setTab={setTab} />

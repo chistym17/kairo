@@ -95,7 +95,7 @@ export function Welcome() {
     <div className="app-shell">
       <AppHeader
         workspace={workspace}
-        branch={MOCK_BRANCH}
+        branch={frontendMode === "mock" ? MOCK_BRANCH : "—"}
         mode={mode}
         model={MOCK_MODEL}
         connected={frontendMode === "mock" || !error}
