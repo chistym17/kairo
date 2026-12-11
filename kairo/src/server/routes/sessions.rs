@@ -10,12 +10,13 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::api::{AgentConfig, AgentMode, EditPolicy, SessionSource};
+use crate::api::{AgentMode, EditPolicy, SessionSource};
 use crate::authorization::ApprovalDecision;
 use crate::session::SessionManager;
 
 use crate::server::app::AppState;
 use crate::server::auth::error_response;
+use crate::server::backend::{OpenError, SessionSpec};
 use crate::server::events;
 use crate::server::sessions::{ApprovalError, SessionHandle, SessionSeed};
 use crate::server::workspace;
@@ -67,7 +68,7 @@ pub async fn create(
                 format!("session is already live: {id}"),
             );
         }
-        let manager = SessionManager::with_default_dir();
+        let manager = SessionManager::new(&state.sessions_dir);
         let stored = match manager.load(&id) {
             Ok(session) => session,
             Err(error) => {
@@ -133,37 +134,30 @@ pub async fn create(
         },
     };
 
-    let mut builder = AgentConfig::builder()
-        .workspace(&workspace)
-        .mode(mode)
-        .edit_policy(edit_policy)
-        .session(session_source);
-    if let Some(model) = model {
-        builder = builder.model(model);
-    }
-
-    let config = match builder.build() {
-        Ok(config) => config,
-        Err(error) => {
-            return error_response(
-                StatusCode::BAD_REQUEST,
-                "invalid_config",
-                format!("{error:#}"),
-            )
-        }
+    let spec = SessionSpec {
+        workspace: workspace.clone(),
+        mode,
+        edit_policy,
+        model,
+        source: session_source,
+        approval_timeout: None,
     };
-    let model = config.model().to_string();
 
-    let session = match crate::api::AgentSession::open(config) {
-        Ok(session) => session,
-        Err(error) => {
+    let opened = match state.backend.open(&spec) {
+        Ok(opened) => opened,
+        Err(OpenError::InvalidConfig(message)) => {
+            return error_response(StatusCode::BAD_REQUEST, "invalid_config", message)
+        }
+        Err(OpenError::Internal(message)) => {
             return error_response(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "session_open_failed",
-                format!("{error:#}"),
+                message,
             )
         }
     };
+    let model = opened.model;
+    let session = opened.session;
 
     let handle = match SessionHandle::start(session, workspace, mode, edit_policy, model, seed) {
         Ok(handle) => handle,
@@ -189,8 +183,8 @@ pub struct ListQuery {
 }
 
 /// `GET /api/sessions?workspace=`
-pub async fn list(State(_state): State<Arc<AppState>>, Query(query): Query<ListQuery>) -> Response {
-    let manager = SessionManager::with_default_dir();
+pub async fn list(State(state): State<Arc<AppState>>, Query(query): Query<ListQuery>) -> Response {
+    let manager = SessionManager::new(&state.sessions_dir);
     let summaries = match manager.list() {
         Ok(summaries) => summaries,
         Err(error) => {

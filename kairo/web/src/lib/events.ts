@@ -206,10 +206,7 @@ function resultFromFinished(
       ? "stopped"
       : "error";
 
-  const changed: Change[] = (result.changed_files ?? []).map((path) => {
-    const known = state.changes.find((change) => change.path === path);
-    return known ?? { path, added: 0, removed: 0 };
-  });
+  const changed: Change[] = [...state.changes];
 
   const tokens =
     (result.usage?.input_tokens ?? 0) + (result.usage?.output_tokens ?? 0);

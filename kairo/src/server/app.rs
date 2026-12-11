@@ -7,6 +7,7 @@ use axum::routing::{get, post};
 use axum::{middleware, Router};
 
 use super::auth;
+use super::backend::{LiveBackend, SessionBackend};
 use super::routes;
 use super::sessions::SessionRegistry;
 use super::static_files;
@@ -26,10 +27,29 @@ pub struct AppState {
     pub version: &'static str,
     /// Live agent sessions.
     pub sessions: SessionRegistry,
+    /// Opens agent sessions (real provider or a test mock).
+    pub backend: Arc<dyn SessionBackend>,
+    /// Persisted session store.
+    pub sessions_dir: PathBuf,
 }
 
 /// Build the full application: SPA, `/api/*`, auth/host middleware.
 pub fn build_router(options: &ServeOptions, token: String) -> Router {
+    build_router_with(
+        options,
+        token,
+        Arc::new(LiveBackend),
+        crate::session::storage::default_sessions_dir(),
+    )
+}
+
+/// Router constructor with injectable backend/store (tests).
+pub fn build_router_with(
+    options: &ServeOptions,
+    token: String,
+    backend: Arc<dyn SessionBackend>,
+    sessions_dir: PathBuf,
+) -> Router {
     let workspace = options
         .workspace
         .canonicalize()
@@ -53,6 +73,8 @@ pub fn build_router(options: &ServeOptions, token: String) -> Router {
         dist: dist.clone(),
         version: env!("CARGO_PKG_VERSION"),
         sessions: SessionRegistry::new(),
+        backend,
+        sessions_dir,
     });
 
     let api: Router<Arc<AppState>> = Router::new()

@@ -5,8 +5,12 @@ use anyhow::{Context, Result};
 
 use super::session::Session;
 
+/// Default session store: `$KAIRO_SESSION_DIR`, else `./sessions`.
 pub fn default_sessions_dir() -> PathBuf {
-    PathBuf::from("sessions")
+    std::env::var_os("KAIRO_SESSION_DIR")
+        .map(PathBuf::from)
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| PathBuf::from("sessions"))
 }
 
 pub fn session_dir(base: &Path, session_id: &str) -> PathBuf {

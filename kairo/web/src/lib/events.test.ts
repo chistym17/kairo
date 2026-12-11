@@ -172,10 +172,7 @@ describe("eventActions", () => {
     const state = {
       ...emptySession("agent"),
       phase: "running" as const,
-      changes: [
-        { path: "a.txt", added: 1, removed: 0 },
-        { path: "old.txt", added: 4, removed: 2 },
-      ],
+      changes: [{ path: "a.txt", added: 1, removed: 0 }],
     };
     const actions = eventActions(
       envelope({

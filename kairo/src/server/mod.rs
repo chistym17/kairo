@@ -10,11 +10,14 @@
 
 mod app;
 mod auth;
+mod backend;
 mod events;
 mod routes;
 mod sessions;
 mod static_files;
 mod workspace;
+
+pub use backend::{LiveBackend, OpenError, OpenedSession, SessionBackend, SessionSpec};
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -94,6 +97,17 @@ fn open_browser(url: &str) {
         Ok(_) => {}
         Err(e) => eprintln!("[kairo] could not open a browser ({program}): {e}"),
     }
+}
+
+/// Test-only router constructor; not part of the stable surface.
+#[doc(hidden)]
+pub fn build_router_for_tests(
+    options: &ServeOptions,
+    token: String,
+    backend: std::sync::Arc<dyn SessionBackend>,
+    sessions_dir: std::path::PathBuf,
+) -> axum::Router {
+    app::build_router_with(options, token, backend, sessions_dir)
 }
 
 #[cfg(test)]

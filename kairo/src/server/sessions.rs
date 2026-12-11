@@ -454,7 +454,11 @@ fn apply_event(view: &mut SessionSnapshot, event: &AgentEvent, ts: &str) {
             view.assistant_open = false;
         }
         AgentEvent::Error { message } => {
-            view.last_error = Some(message.clone());
+            // Keep the first error of a turn: later recovery chatter often
+            // masks the root cause (for example an approval timeout).
+            if view.last_error.is_none() {
+                view.last_error = Some(message.clone());
+            }
         }
         AgentEvent::Finished { result } => {
             view.running = false;
@@ -465,15 +469,6 @@ fn apply_event(view: &mut SessionSnapshot, event: &AgentEvent, ts: &str) {
                 output_tokens: result.usage.output_tokens,
                 elapsed_ms: result.duration_ms,
             };
-            for path in &result.changed_files {
-                let path = path.display().to_string();
-                if !view.changes.iter().any(|change| change.path == path) {
-                    view.changes.push(ChangeEntry {
-                        path,
-                        stats: String::new(),
-                    });
-                }
-            }
         }
     }
 }
@@ -678,6 +673,13 @@ mod tests {
         });
         apply_event(
             &mut view,
+            &AgentEvent::FileChanged {
+                path: PathBuf::from("a.txt"),
+            },
+            "t1",
+        );
+        apply_event(
+            &mut view,
             &AgentEvent::Finished {
                 result: RunResult {
                     run_id: "r".into(),
@@ -719,6 +721,13 @@ mod tests {
                 message: "boom".into(),
             },
             "t1",
+        );
+        apply_event(
+            &mut view,
+            &AgentEvent::Error {
+                message: "recovery chatter".into(),
+            },
+            "t2",
         );
         assert_eq!(view.last_error.as_deref(), Some("boom"));
     }
