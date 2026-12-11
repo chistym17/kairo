@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kairo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#0b0c0f;--panel:#111318;--panel2:#161922;--bd:#23262e;--tx:#e6e8ee;--mu:#8b909c;--dim:#5a5f6b;--ac:#7cb4ff;--ok:#78c896;--bad:#eb7a7a;--code:#0f1116;
+--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13.5px/1.55 var(--sans)}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:1px solid var(--bd);border-radius:5px;padding:4px 10px;cursor:pointer;color:var(--tx)}
+button:hover{background:var(--panel2)}
+:focus-visible{outline:1px solid var(--ac);outline-offset:2px}
+.mono,code,kbd{font-family:var(--mono)}
+code{background:var(--code);border:1px solid var(--bd);border-radius:4px;padding:0 5px;font-size:12px}
+kbd{font-size:11px;color:var(--mu);border:1px solid var(--bd);border-radius:4px;padding:0 5px;margin-left:6px}
+.mu{color:var(--mu)}.dim{color:var(--dim)}.ac{color:var(--ac)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:14px;padding:0 16px;height:44px;border-bottom:1px solid var(--bd);flex:none;white-space:nowrap;overflow:hidden}
+header .logo{font-weight:600;letter-spacing:.02em;color:var(--tx);text-decoration:none}
+.badge{border:1px solid var(--bd);border-radius:4px;padding:0 7px;font-size:12px;color:var(--ac)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px}
+.sp{flex:1}
+nav a{color:var(--mu);text-decoration:none;margin-left:12px}nav a:hover{color:var(--tx)}
+#menu{display:none}
+.view{display:none;flex:1;min-height:0}.view.on{display:flex}
+/* welcome + sessions */
+.page{margin:0 auto;width:min(640px,100%);padding:56px 20px;overflow:auto}
+.page h1{font-size:28px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+.page .row{display:flex;gap:8px;align-items:center;margin:12px 0}
+.field{width:100%;background:var(--code);border:1px solid var(--bd);border-radius:6px;padding:9px 12px;font-family:var(--mono);font-size:12.5px}
+.chip{border-radius:999px;padding:2px 12px;font-size:12px}.chip.sel{border-color:var(--ac);color:var(--ac)}
+.item{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--bd);cursor:pointer}
+.item:hover .t{color:var(--ac)}
+h6{margin:22px 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:500}
+.btn-p{background:var(--ac);color:#0b0c0f;border-color:var(--ac);font-weight:500}.btn-p:hover{background:#95c3ff}
+/* workbench */
+.rail{flex:none;background:var(--panel);overflow:auto;padding:14px}
+#left{width:240px;border-right:1px solid var(--bd)}
+#right{width:280px;border-left:1px solid var(--bd);padding:0}
+#center{flex:1;min-width:0;display:flex;flex-direction:column}
+#tr{flex:1;overflow:auto;padding:24px 24px 12px}
+.msg{max-width:760px;margin:0 auto 16px;animation:in .15s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.user{border-left:2px solid var(--ac);padding-left:12px}
+.act{border:1px solid var(--bd);border-radius:6px;background:var(--panel);font-size:12.5px}
+.act summary{padding:6px 10px;cursor:pointer;list-style:none;display:flex;gap:10px;font-family:var(--mono)}
+.act pre{margin:0;padding:8px 10px;border-top:1px solid var(--bd);background:var(--code);color:var(--mu);font:12px/1.5 var(--mono);overflow:auto}
+.appr{border:1px solid var(--ac);border-radius:6px;background:var(--panel2);padding:14px 16px}
+.appr .lbl{color:var(--ac);font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.appr dl{display:grid;grid-template-columns:70px 1fr;gap:4px 12px;margin:10px 0}.appr dt{color:var(--dim)}.appr dd{margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.res{border:1px solid var(--ok);border-radius:6px;padding:14px 16px;background:var(--panel)}
+.res.rej{border-color:var(--bad)}
+.diff{font:12px/1.55 var(--mono);background:var(--code);border:1px solid var(--bd);border-radius:5px;overflow:auto;margin-top:8px}
+.diff div{padding:0 10px;white-space:pre}.diff .a{background:rgba(120,200,150,.12);color:var(--ok)}.diff .d{background:rgba(235,122,122,.12);color:var(--bad)}.diff .h{color:var(--dim)}
+#banner{display:none;border-top:1px solid var(--ac);background:var(--panel2);padding:7px 16px;font-size:12.5px;color:var(--ac)}
+#banner.on{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#comp{padding:10px 16px 4px;border-top:1px solid var(--bd)}
+#comp textarea{width:100%;resize:none;background:var(--code);border:1px solid var(--bd);border-radius:6px;padding:9px 12px;height:48px}
+#foot{display:flex;gap:12px;align-items:center;padding:4px 16px 8px;font-size:11.5px;color:var(--mu);flex-wrap:wrap}
+.tabs{display:flex;border-bottom:1px solid var(--bd)}
+.tabs button{flex:1;border:0;border-radius:0;color:var(--mu);padding:9px}.tabs button.on{color:var(--tx);box-shadow:inset 0 -1px var(--ac)}
+.pane{padding:14px;font-size:12.5px}.pane li{list-style:none;padding:4px 0}
+.pane ul{margin:0;padding:0}
+#railm{display:none;border-top:1px solid var(--bd);background:var(--panel);max-height:150px;overflow:auto}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:20}.ov.on{display:flex}
+#drawer{margin-left:auto;width:min(720px,100%);background:var(--panel);border-left:1px solid var(--bd);display:flex;flex-direction:column;animation:sl .16s ease-out}
+@keyframes sl{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+#drawer .hd{position:sticky;top:0;background:var(--panel);padding:10px 16px;border-bottom:1px solid var(--bd);display:flex;gap:12px;align-items:center}
+#palette{margin:12vh auto auto;width:min(520px,92%);background:var(--panel);border:1px solid var(--bd);border-radius:8px;padding:12px;height:fit-content}
+@media(max-width:1099px){#right{display:none}#railm{display:block}#left{display:none}#menu{display:inline-block}body.drawer #left{display:block;position:fixed;z-index:15;top:44px;bottom:0}}
+@media(max-width:699px){header .hide-s{display:none}.page{padding:32px 16px}#tr{padding:16px 12px}}
+body{font-size:14px}header{height:48px}
+.row2{max-width:820px;margin:0 auto 18px;position:relative;padding-left:68px}
+.row2::before{content:attr(data-r);position:absolute;left:0;top:3px;font:500 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.row2[data-r=you]::before{color:var(--ac)}
+.row2 .msg{margin:0;max-width:none}
+.user{border-left:0;padding-left:0;font-size:15.5px;font-weight:500}
+.act{border:0;border-left:1px solid var(--bd);border-radius:0;background:none}
+.act summary{padding:2px 10px}
+.appr{border-left:3px solid var(--ac);padding:18px 20px}
+.appr .lbl{font-size:12px}.appr .btn-p{padding:7px 16px}
+.res{border-left:3px solid var(--ok)}.res.rej{border-left-color:var(--bad)}
+#steps{display:flex;padding:8px 24px;border-bottom:1px solid var(--bd);font:11px var(--mono);color:var(--dim);overflow:auto;white-space:nowrap;flex:none}
+#steps span{padding:2px 8px 2px 0}#steps span+span::before{content:"→";margin-right:8px;color:var(--bd)}
+#steps .done{color:var(--mu)}#steps .cur{color:var(--ac)}
+.pipe{font:12px var(--mono);color:var(--mu);margin:18px 0}.pipe b{color:var(--ac);font-weight:500}
+.page{width:min(720px,100%)}.page h1{font-size:40px;line-height:1.1;letter-spacing:-.025em}
+@media(max-width:699px){.row2{padding-left:0}.row2::before{position:static;display:block;margin-bottom:2px}.page h1{font-size:30px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* ===== Kairo — dark minimal ===== */
+:root{--bg:#0a0a0a;--panel:#0a0a0a;--panel2:#141414;--bd:#1f1f1f;--tx:#ededed;--mu:#8a8a8a;--dim:#555;--ac:#fafafa;--ok:#9be3b0;--bad:#f09a9a;--code:#111;
+--sans:Geist,Inter,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace}
+body{font-weight:400;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+header{border-bottom:1px solid var(--bd);background:var(--bg)}
+header .logo{font-weight:500}
+.badge{color:var(--mu);border-color:var(--bd);border-radius:999px}
+.dot{width:6px;height:6px;background:var(--ok)}
+button{border-color:var(--bd);border-radius:8px;color:var(--mu);transition:color .15s,border-color .15s,background .15s}
+button:hover{background:transparent;color:var(--tx);border-color:#333}
+.btn-p{background:var(--tx);color:#0a0a0a;border-color:var(--tx)}.btn-p:hover{background:#fff;color:#000}
+.page{padding-top:15vh}
+.page h1{font-size:52px;font-weight:500;letter-spacing:-.045em;line-height:1.02;margin-bottom:16px}
+.page>.mono.ac{color:var(--mu);font-size:12px;margin-bottom:28px}
+.page>p.mu{font-size:15px;max-width:460px;margin-bottom:40px}
+.field{background:transparent;border-radius:10px;border-color:var(--bd)}
+.field:focus{outline:none;border-color:#444}
+.chip{color:var(--mu)}.chip.sel{color:var(--tx);border-color:#444;background:var(--panel2)}
+.item{border-top:1px solid var(--bd);padding:14px 0}
+.item:hover .t{color:var(--tx)}.item .t{color:var(--mu);transition:color .15s}
+h6{color:var(--dim);margin-top:48px;letter-spacing:.06em}
+.ac{color:var(--tx)}
+.user{color:var(--tx)}
+.row2[data-r=you]::before{color:var(--tx)}
+.act{border-left:1px solid var(--bd)}
+.appr{border:1px solid #333;border-radius:12px;background:var(--panel2);padding:20px 22px}
+.appr .lbl{color:var(--mu)}
+.res{border:1px solid var(--bd);border-left:2px solid var(--ok);border-radius:12px}
+.res.rej{border-left-color:var(--bad)}
+.diff{border-radius:8px}
+#banner{border-top-color:var(--bd);color:var(--tx)}
+#comp textarea{background:var(--panel2);border-color:var(--bd);border-radius:12px}
+#comp textarea:focus{outline:none;border-color:#3a3a3a}
+#steps .cur{color:var(--tx)}
+.tabs button{border:0;border-radius:0}.tabs button.on{box-shadow:inset 0 -1px var(--tx)}
+:focus-visible{outline-color:#666}
+.ov{background:rgba(0,0,0,.7);backdrop-filter:blur(6px)}
+#drawer{border-left-color:var(--bd)}
+#palette{border-radius:14px;background:#0f0f0f;border-color:#262626;box-shadow:0 30px 80px -20px #000}
+@media(max-width:699px){.page h1{font-size:36px}.page{padding-top:48px}}
+
+/* ===== signature touches ===== */
+:root{--sig:#b9a8ff;--sig2:#7ee0c3;--serif:"Instrument Serif",Georgia,serif}
+#v-welcome{position:relative;overflow:hidden}
+#v-welcome::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#262626 1px,transparent 1px);background-size:22px 22px;mask-image:radial-gradient(ellipse 60% 55% at 50% 30%,#000 30%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse 60% 55% at 50% 30%,#000 30%,transparent 75%)}
+#v-welcome::after{content:"";position:absolute;width:520px;height:520px;left:50%;top:-260px;transform:translateX(-50%);background:radial-gradient(circle,rgba(185,168,255,.14),transparent 65%);pointer-events:none}
+#v-welcome .page{position:relative;z-index:1}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--mu);border:1px solid var(--bd);border-radius:999px;padding:4px 12px 4px 10px;margin-bottom:28px;background:rgba(20,20,20,.6)}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--sig2);box-shadow:0 0 0 0 rgba(126,224,195,.6);animation:pl 2.4s infinite}
+@keyframes pl{70%{box-shadow:0 0 0 7px rgba(126,224,195,0)}100%{box-shadow:0 0 0 0 rgba(126,224,195,0)}}
+.page h1{font-size:64px;letter-spacing:-.05em}
+.page h1 em{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.02em;background:linear-gradient(100deg,#fff 10%,var(--sig) 60%,var(--sig2));-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.08em}
+.recent{counter-reset:r}
+.recent .item{counter-increment:r;align-items:center;padding:16px 4px;position:relative}
+.recent .item::before{content:counter(r,decimal-leading-zero);font:11px var(--mono);color:var(--dim);width:32px;flex:none}
+.recent .item .t{flex:1}
+.recent .item::after{content:"→";color:var(--sig);opacity:0;transform:translateX(-6px);transition:.2s;margin-left:12px}
+.recent .item:hover::after{opacity:1;transform:none}
+.recent .item:hover .t{color:var(--tx);padding-left:4px}.recent .item .t{transition:.2s}
+#go{background:var(--tx);color:#0a0a0a;border-color:var(--tx)}#go kbd{color:#555;border-color:#ccc}
+.chip.sel{border-color:rgba(185,168,255,.45);color:var(--sig);background:rgba(185,168,255,.08)}
+.badge{color:var(--sig);border-color:rgba(185,168,255,.3)}
+header .logo{font-family:var(--serif);font-size:20px;font-style:italic;letter-spacing:0}
+/* workbench */
+#steps{gap:0;padding:10px 24px}
+#steps span{position:relative;padding:0 14px 0 14px!important}
+#steps span+span::before{content:""!important;position:absolute;left:-6px;top:50%;width:12px;height:1px;background:var(--bd);margin:0!important}
+#steps .done{color:var(--mu)}#steps .done::after{content:" ✓";color:var(--sig2)}
+#steps .cur{color:var(--sig);background:rgba(185,168,255,.1);border-radius:999px;padding:2px 10px!important}
+.row2::before{font-size:10px}
+.row2[data-r=you] .user{background:var(--panel2);border:1px solid var(--bd);border-radius:14px 14px 14px 4px;padding:12px 16px;display:inline-block}
+.row2[data-r=you]::before{color:var(--sig)}
+.act summary{color:var(--mu)}
+.appr{position:relative;border:1px solid transparent;background:linear-gradient(var(--panel2),var(--panel2)) padding-box,conic-gradient(from var(--ang,0deg),#333,var(--sig),#333 30%,#333 70%,var(--sig2),#333) border-box;animation:spin 6s linear infinite;border-radius:14px}
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes spin{to{--ang:360deg}}
+.appr .lbl{color:var(--sig)}
+.appr .btn-p{background:var(--tx)}
+.res{background:linear-gradient(180deg,rgba(126,224,195,.05),transparent)}
+.tabs button.on{box-shadow:inset 0 -1px var(--sig);color:var(--tx)}
+.pane li:has(.ok),.ok{color:var(--sig2)}
+#comp{position:relative}
+#comp textarea{transition:border-color .2s,box-shadow .2s}
+#comp textarea:focus{border-color:rgba(185,168,255,.45);box-shadow:0 0 0 4px rgba(185,168,255,.08)}
+#newS{background:transparent;color:var(--tx);border:1px dashed #333}#newS:hover{border-color:var(--sig);color:var(--sig)}#newS kbd{color:var(--mu)!important;border-color:var(--bd)!important}
+#left .item,#lsess div{border-radius:8px}
+#palette{border-color:rgba(185,168,255,.25)}
+@media(max-width:699px){.page h1{font-size:42px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <button id="menu" aria-label="Sessions">Menu</button>
+  <a class="logo" href="#welcome">◆ kairo</a>
+  <span class="mu hide-s mono">wildlife-api</span><span class="mu hide-s mono">⎇ fix/iucn-search-args</span>
+  <span class="badge" id="modeb">agent</span><span class="mu hide-s mono">deepseek-v4-flash</span>
+  <span class="sp"></span>
+  <nav class="hide-s"><a href="#sessions">Sessions</a></nav>
+  <span class="mu"><span class="dot"></span><span class="hide-s">connected</span></span>
+  <button id="kbtn" class="hide-s">Search<kbd>⌘K</kbd></button>
+</header>
+
+<section class="view on" id="v-welcome"><div class="page">
+  <div class="eyebrow"><span class="pulse"></span>v0.4 · local-first agent</div>
+  <h1>A coding agent<br>that <em>asks first.</em></h1>
+  <p class="mu">Local-first. Reads your repo, proposes an edit, waits for your approval, then verifies the result.</p>
+  <label class="mu" for="ws">Workspace</label>
+  <div class="row"><input id="ws" class="field" value="~/projects/wildlife-api"><button id="go">Open<kbd>↵</kbd></button></div>
+  <div class="row"><button class="chip" data-m="ask">ask</button><button class="chip sel" data-m="agent">agent</button><span class="dim">read-only vs. edits with approval</span></div>
+  <h6>Recent workspaces</h6><div class="recent">
+  <div class="item" onclick="location.hash='session'"><span class="t mono">~/projects/wildlife-api</span><span class="dim">2 min ago</span></div>
+  <div class="item" onclick="location.hash='session'"><span class="t mono">~/projects/species-catalog</span><span class="dim">Yesterday</span></div>
+  <div class="item" onclick="location.hash='session'"><span class="t mono">~/projects/field-notes-api</span><span class="dim">Mon</span></div>
+</div></div></section>
+
+<section class="view" id="v-sessions"><div class="page">
+  <h1 style="font-size:22px">Sessions</h1>
+  <input id="q" class="field" placeholder="Search sessions" aria-label="Search sessions" style="font-family:var(--sans)">
+  <div id="slist"></div>
+</div></section>
+
+<section class="view" id="v-session">
+  <aside class="rail" id="left"><div class="mono" style="margin-bottom:2px">wildlife-api</div><div class="dim mono" style="font-size:11px">~/projects/wildlife-api</div>
+    <button class="btn-p" id="newS" style="margin:14px 0 0;width:100%">New session<kbd style="color:#0b0c0f;border-color:#0b0c0f55">n</kbd></button><div id="lsess"></div></aside>
+  <div id="center">
+    <div id="steps"></div><div id="tr" aria-live="polite"></div>
+    <div id="banner"></div>
+    <div id="railm"></div>
+    <div id="comp"><textarea id="inp" aria-label="Message"></textarea></div>
+    <div id="foot"><button class="chip" data-m="ask">ask</button><button class="chip sel" data-m="agent">agent</button>
+      <span class="dim"><kbd>↵</kbd>send <kbd>⌘K</kbd>palette <kbd>esc</kbd>close</span><span class="sp"></span><span class="mono" id="stat">0 tok · 00:00</span></div>
+  </div>
+  <aside class="rail" id="right"></aside>
+</section>
+</div>
+
+<div class="ov" id="dov"><div id="drawer" role="dialog" aria-label="Diff"></div></div>
+<div class="ov" id="pov"><div id="palette"><input class="field" placeholder="Type a command…" aria-label="Command"><div class="mu" style="padding-top:8px">
+<div class="item"><span>Switch to ask mode</span><kbd>⌘1</kbd></div><div class="item"><span>View sessions</span><kbd>g s</kbd></div></div></div></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const S={mode:'agent',msgs:[],plan:0,stage:0,tab:'plan',speed:1,busy:false,timers:[],tok:0,sec:0,applied:false,pending:false};
+const PROMPT='when I search the IUCN form for Cervus elaphus I get the wrong taxon — genus and species look mixed up. can you fix it?';
+const DIFF=[['h','--- a/backend/app/services/iucn.py'],['h','+++ b/backend/app/services/iucn.py'],['h','@@ -38,7 +38,7 @@ def lookup_taxon(genus: str, species: str):'],['c','     """Query the IUCN taxa endpoint."""'],['d','-    params = build_taxon_query(species, genus)'],['a','+    params = build_taxon_query(genus, species)'],['c','     resp = _client().get("/taxa", params=params)'],['d','-    return parse_taxon_response(resp, species, genus)'],['a','+    return parse_taxon_response(resp, genus, species)']];
+const PLAN=['Read backend/app/services/iucn.py','Find search_taxon call sites','Patch argument order','Verify backend/tests/test_iucn_service.py'];
+const R={user:'you',ai:'kairo',act:'tool',appr:'gate',res:'result',rej:'result'};
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const diffHTML=()=>'<div class="diff">'+DIFF.map(([k,t])=>`<div class="${k}">${esc(t)}</div>`).join('')+'</div>';
+const sched=(f,ms)=>S.timers.push(setTimeout(f,ms/S.speed));
+const clear=()=>{S.timers.forEach(clearTimeout);S.timers=[]};
+const push=m=>{S.msgs.push(m);draw()};
+function act(name,arg,body,open){return{t:'act',name,arg,body,open}}
+function msgHTML(m,i){
+ if(m.t==='user')return`<div class="msg user">${esc(m.x)}</div>`;
+ if(m.t==='ai')return`<div class="msg">${m.x}</div>`;
+ if(m.t==='act')return`<details class="msg act" ${m.open?'open':''}><summary><span class="ac">${m.name}</span><span class="mu">${m.arg}</span><span class="sp" style="flex:1"></span><span class="${m.ok?'ok':'dim'}">${m.ok?'done':'…'}</span></summary><pre>${esc(m.body)}</pre></details>`;
+ if(m.t==='appr'){const live=S.pending&&i===S.msgs.length-1;
+  return`<div class="msg appr"><div class="lbl">${live?'Approval required · waiting for you':m.res}</div>
+  <dl><dt>kind</dt><dd>file edit</dd><dt>summary</dt><dd>Swap genus and species arguments in the taxon query</dd><dt>reason</dt><dd>Call site passes species where genus is expected</dd><dt>path</dt><dd class="mono">backend/app/services/iucn.py <span class="ok">+2</span> <span class="bad">−2</span></dd></dl>${diffHTML()}
+  ${live?`<div class="acts"><button class="btn-p" data-a="once">Approve once<kbd style="color:#0b0c0f;border-color:#0b0c0f55">a</kbd></button><button data-a="task">Approve for task<kbd>t</kbd></button><button data-a="rej">Reject<kbd>r</kbd></button><button data-a="diff">View diff<kbd>d</kbd></button></div>`:''}</div>`}
+ if(m.t==='res')return`<div class="msg res"><div class="ok mono">completed · verified</div><p style="margin:8px 0">Fixed the argument order. <code>pytest backend/tests/test_iucn_service.py</code> passed (4 tests).</p>
+  <div class="mono mu" style="font-size:12px">M backend/app/services/iucn.py <span class="ok">+2</span> <span class="bad">−2</span></div>
+  <div class="mono mu" style="font-size:12px">1 file changed · 7 turns · 9.4k tokens · 00:18</div><div class="acts"><button data-a="diff">View diff<kbd>d</kbd></button></div></div>`;
+ if(m.t==='rej')return`<div class="msg res rej"><div class="bad mono">rejected</div><p style="margin:8px 0 0">Rejected, no changes were made to your files.</p></div>`;
+}
+function railHTML(){
+ const t=S.tab,tb=['plan','changes','context'].map(k=>`<button data-t="${k}" class="${t===k?'on':''}">${k}${k==='plan'?` ${S.plan}/4`:''}</button>`).join('');
+ let b='';
+ if(t==='plan')b='<ul>'+PLAN.map((p,i)=>`<li class="${i<S.plan?'ok':i===S.plan&&S.busy?'ac':'mu'}"><span class="mono">${i<S.plan?'✓':i+1}</span>&nbsp; ${p}</li>`).join('')+'</ul>';
+ if(t==='changes')b=S.applied?`<div class="mono">backend/app/services/iucn.py</div><div><span class="ok">+2</span> <span class="bad">−2</span> <button data-a="diff" style="margin-left:8px">diff<kbd>d</kbd></button></div>`:'<span class="mu">No changes yet.</span>';
+ if(t==='context')b='<ul class="mono"><li class="mu">iucn.py <span class="dim">read</span></li><li class="mu">test_iucn_service.py</li><li class="mu">branch fix/iucn-search-args</li><li class="dim">mode: '+S.mode+'</li></ul>';
+ return`<div class="tabs">${tb}</div><div class="pane">${b}</div>`;
+}
+function draw(){
+ const tr=$('#tr');
+ tr.innerHTML=S.msgs.length?S.msgs.map((m,i)=>`<div class="row2" data-r="${R[m.t]}">${msgHTML(m,i)}</div>`).join(''):`<div class="msg mu" style="margin-top:12vh"><div class="ac mono">◆ kairo · ${S.mode}</div><p>${S.mode==='ask'?'Ask mode is read-only. Questions only.':'Agent mode proposes edits and waits for your approval.'}</p></div>`;
+ tr.scrollTop=tr.scrollHeight;
+ const ST=['ask','explore','plan','approve','diff','verify','result'];const ix=!S.msgs.length?0:S.stage===3?6:S.applied?5:(S.pending||S.stage===4)?3:S.plan>=2?2:1;
+ $('#steps').innerHTML=ST.map((s,i)=>`<span class="${i<ix?'done':i===ix?'cur':''}">${s}</span>`).join('');
+ $('#right').innerHTML=railHTML();$('#railm').innerHTML=railHTML();
+ const bn=$('#banner');bn.classList.toggle('on',S.pending);
+ bn.innerHTML=S.pending?`Kairo is blocked, waiting for approval to edit <span class="mono">iucn.py</span> <span class="sp" style="flex:1"></span><button data-a="once">Approve<kbd>a</kbd></button><button data-a="rej">Reject<kbd>r</kbd></button>`:'';
+ $('#inp').placeholder=S.mode==='ask'?'Ask about your code (read-only)…':'Describe a change. Kairo will ask before editing…';
+ $('#modeb').textContent=S.mode;$$('.chip').forEach(c=>c.classList.toggle('sel',c.dataset.m===S.mode));
+ const m=String(Math.floor(S.sec/60)).padStart(2,'0')+':'+String(S.sec%60).padStart(2,'0');$('#stat').textContent=(S.tok/1000).toFixed(1)+'k tok · '+m;
+}
+function send(text){
+ text=text.trim();if(!text||S.busy||S.pending)return;
+ S.busy=true;S.plan=0;S.applied=false;S.stage=1;push({t:'user',x:text});
+ if(S.mode==='ask'){sched(()=>push(act('read_file','backend/app/services/iucn.py','read 212 lines',false)),600);
+  sched(()=>{S.msgs[S.msgs.length-1].ok=1;push({t:'ai',x:'Ask mode is read-only. <code>lookup_taxon</code> in <code>backend/app/services/iucn.py</code> builds the query from <code>(species, genus)</code>, which looks reversed. Switch to agent mode to fix it.'});S.busy=false;draw()},1500);return}
+ sched(()=>{S.plan=1;push({t:'ai',x:'I’ll start by reading the IUCN service.'});push(act('read_file','backend/app/services/iucn.py','def lookup_taxon(genus, species):\n    params = build_taxon_query(species, genus)\n    …',true))},500);
+ sched(()=>{S.msgs[S.msgs.length-1].ok=1;S.tok=3200;S.sec=5;push(act('search_code','“search_taxon”','backend/app/api/routes/search.py:88  search_taxon(...)\nbackend/app/services/iucn.py:41  def lookup_taxon',false))},1500);
+ sched(()=>{S.msgs[S.msgs.length-1].ok=1;S.plan=2;S.tok=6100;S.sec=9;push({t:'ai',x:'I found the argument order in <code>backend/app/services/iucn.py</code>: the search call passes species where genus is expected.'})},2500);
+ sched(()=>{S.pending=true;S.stage=2;S.busy=false;S.tok=7400;S.sec=11;push(act('apply_patch','backend/app/services/iucn.py','awaiting approval',false));push({t:'appr',res:''});$('#inp').blur()},3500);
+}
+function resolve(kind){
+ if(!S.pending)return;S.pending=false;S.busy=true;
+ const last=S.msgs[S.msgs.length-1];
+ if(kind==='rej'){last.res='Rejected';S.msgs.splice(-2,1);S.msgs[S.msgs.length-1].res='Rejected · no changes';S.busy=false;S.stage=4;push({t:'rej'});return}
+ last.res=kind==='task'?'Approved for task':'Approved once';S.msgs[S.msgs.length-2].ok=1;S.msgs[S.msgs.length-2].body='patch applied (+2 −2)';S.applied=true;S.plan=3;draw();
+ sched(()=>{S.sec=14;push(act('run','pytest backend/tests/test_iucn_service.py -q','collected 4 items\nbackend/tests/test_iucn_service.py ....   [100%]\n4 passed in 0.41s',true))},500);
+ sched(()=>{S.msgs[S.msgs.length-1].ok=1;S.plan=4;S.tok=9400;S.sec=18;S.stage=3;S.busy=false;push({t:'res'})},1500);
+}
+function openDiff(){$('#drawer').innerHTML=`<div class="hd"><span class="mono">backend/app/services/iucn.py</span><span class="ok">+2</span><span class="bad">−2</span><span class="sp" style="flex:1"></span><span class="dim">1 file</span><button data-a="close">Close<kbd>esc</kbd></button></div><div style="padding:16px">${diffHTML()}<p class="dim"><kbd>esc</kbd>close <kbd>a</kbd>approve <kbd>r</kbd>reject</p></div>`;$('#dov').classList.add('on');$('#drawer button').focus()}
+const closeAll=()=>{$('#dov').classList.remove('on');$('#pov').classList.remove('on');document.body.classList.remove('drawer')};
+function reset(){clear();Object.assign(S,{msgs:[],plan:0,stage:0,busy:false,tok:0,sec:0,applied:false,pending:false});draw()}
+function demo(){reset();location.hash==='#demo'&&(()=>{const i=$('#inp');i.value='';
+ sched(()=>{i.value=PROMPT},300);sched(()=>{i.value='';send(PROMPT)},1200);
+ sched(()=>{if(S.pending)resolve('once')},6500)})()}
+const SESS=[['Today',[['Fix IUCN taxon argument order','wildlife-api · completed'],['Why is /api/search slow?','wildlife-api · ask']]],['Yesterday',[['Add pagination to /species','species-catalog · completed'],['Rename IUCN_API_KEY','field-notes-api · rejected']]]];
+function lists(){const f=($('#q').value||'').toLowerCase();
+ const h=SESS.map(([g,a])=>{const r=a.filter(x=>x[0].toLowerCase().includes(f));return r.length?`<h6>${g}</h6>`+r.map(x=>`<div class="item" tabindex="0" data-a="resume"><span class="t">${x[0]}</span><span class="dim mono" style="font-size:11px">${x[1]}</span></div>`).join(''):''}).join('');
+ $('#slist').innerHTML=h||'<p class="mu">No sessions match.</p>';
+ $('#lsess').innerHTML=SESS.map(([g,a])=>`<h6>${g}</h6>`+a.map(x=>`<div class="mu" style="padding:3px 0;font-size:12.5px">${x[0]}</div>`).join('')).join('')}
+function route(){
+ const r=(location.hash||'#welcome').slice(1),v=['welcome','sessions','session','demo'].includes(r)?r:'welcome';
+ $$('.view').forEach(e=>e.classList.remove('on'));$('#v-'+(v==='demo'?'session':v)).classList.add('on');
+ closeAll();
+ if(v==='demo')demo();else if(v==='session'&&S.msgs.length&&S.timers.length&&false)0;
+ if(v==='session'&&!S.msgs.length){draw();if(!S.busy){S.mode='agent';sched(()=>{if(!S.msgs.length)send(PROMPT)},600)}}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a],[data-m],[data-t],[data-sp]');
+ if(b){const d=b.dataset;
+  if(d.m){S.mode=d.m;draw()}
+  if(d.t){S.tab=d.t;draw()}
+  if(d.sp){S.speed=+d.sp;$$('[data-sp]').forEach(x=>x.classList.toggle('on',x===b))}
+  if(d.a==='once'||d.a==='task'||d.a==='rej')resolve(d.a);
+  if(d.a==='diff')openDiff();
+  if(d.a==='close')closeAll();
+  if(d.a==='resume'){location.hash='session';S.mode='agent';reset();S.msgs=[{t:'user',x:PROMPT},{t:'res'}];S.plan=4;S.applied=true;S.tok=9400;S.sec=18;draw()}
+ }
+ if(e.target.id==='dov'||e.target.id==='pov')closeAll();
+});
+$('#go').onclick=()=>{location.hash='session'};
+$('#newS').onclick=()=>{reset()};
+$('#menu').onclick=()=>document.body.classList.toggle('drawer');
+$('#kbtn').onclick=()=>$('#pov').classList.add('on');
+$('#q').oninput=lists;
+$('#inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(e.target.value);e.target.value=''}});
+document.addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#pov').classList.add('on');$('#palette input').focus();return}
+ if(e.key==='Escape'){closeAll();return}
+ if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)||e.metaKey||e.ctrlKey)return;
+ const k=e.key.toLowerCase();
+ if(k==='a')resolve('once');if(k==='t')resolve('task');if(k==='r')resolve('rej');
+ if(k==='d'&&S.msgs.length)openDiff();
+});
+addEventListener('hashchange',route);lists();draw();route();
+</script>
+</body>
+</html>
