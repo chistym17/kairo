@@ -1,3 +1,4 @@
-//! REST routes. Phase 1 only exposes health.
+//! REST routes.
 
 pub mod health;
+pub mod sessions;

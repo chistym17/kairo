@@ -3,11 +3,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{middleware, Router};
 
 use super::auth;
 use super::routes;
+use super::sessions::SessionRegistry;
 use super::static_files;
 use super::ServeOptions;
 
@@ -23,6 +24,8 @@ pub struct AppState {
     pub dist: PathBuf,
     /// Crate version, exposed by `/api/health`.
     pub version: &'static str,
+    /// Live agent sessions.
+    pub sessions: SessionRegistry,
 }
 
 /// Build the full application: SPA, `/api/*`, auth/host middleware.
@@ -49,10 +52,18 @@ pub fn build_router(options: &ServeOptions, token: String) -> Router {
         model,
         dist: dist.clone(),
         version: env!("CARGO_PKG_VERSION"),
+        sessions: SessionRegistry::new(),
     });
 
     let api: Router<Arc<AppState>> = Router::new()
         .route("/health", get(routes::health::health))
+        .route("/sessions", post(routes::sessions::create))
+        .route("/sessions/{id}", get(routes::sessions::show))
+        .route(
+            "/sessions/{id}/messages",
+            post(routes::sessions::send_message),
+        )
+        .route("/sessions/{id}/events", get(routes::sessions::events))
         .route_layer(middleware::from_fn_with_state(
             Arc::clone(&state),
             auth::require_api_auth,

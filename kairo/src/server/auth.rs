@@ -93,6 +93,15 @@ pub fn token_from_headers(headers: &HeaderMap) -> Option<String> {
         })
 }
 
+/// Token from a `?token=…` query string (SSE bootstrap only).
+pub fn token_from_query(query: Option<&str>) -> Option<String> {
+    query?
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("token="))
+        .map(|value| value.to_string())
+        .filter(|value| !value.is_empty())
+}
+
 /// Extract the host portion of a `Host` header or an `Origin` URL.
 ///
 /// Returns `None` for anything that is not a plain loopback authority, which
@@ -175,6 +184,13 @@ pub async fn require_api_auth(
         .map(|presented| token_matches(&state.token, &presented))
         .unwrap_or(false);
 
+    // EventSource cannot set headers; allow `?token=` on the SSE route only.
+    let authorized = authorized
+        || (request.uri().path().ends_with("/events")
+            && token_from_query(request.uri().query())
+                .map(|presented| token_matches(&state.token, &presented))
+                .unwrap_or(false));
+
     if !authorized {
         return error_response(
             StatusCode::UNAUTHORIZED,
@@ -240,6 +256,17 @@ mod tests {
             "kairo_token_extra=nope; other=1".parse().unwrap(),
         );
         assert!(token_from_headers(&headers).is_none());
+    }
+
+    #[test]
+    fn query_token_is_parsed() {
+        assert_eq!(
+            token_from_query(Some("since=1&token=abc")).as_deref(),
+            Some("abc")
+        );
+        assert!(token_from_query(Some("since=1")).is_none());
+        assert!(token_from_query(Some("token=")).is_none());
+        assert!(token_from_query(None).is_none());
     }
 
     #[test]

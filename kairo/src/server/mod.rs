@@ -10,7 +10,9 @@
 
 mod app;
 mod auth;
+mod events;
 mod routes;
+mod sessions;
 mod static_files;
 
 use std::net::SocketAddr;
