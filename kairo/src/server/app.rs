@@ -1,0 +1,72 @@
+//! Router and shared state for `kairo serve`.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use axum::routing::get;
+use axum::{middleware, Router};
+
+use super::auth;
+use super::routes;
+use super::static_files;
+use super::ServeOptions;
+
+/// State shared by every route and middleware.
+pub struct AppState {
+    /// Token accepted in `X-Kairo-Token` and stored in the cookie.
+    pub token: String,
+    /// Canonical workspace path reported by `/api/health`.
+    pub workspace: PathBuf,
+    /// Configured model name (no secrets).
+    pub model: String,
+    /// Directory holding the built SPA.
+    pub dist: PathBuf,
+    /// Crate version, exposed by `/api/health`.
+    pub version: &'static str,
+}
+
+/// Build the full application: SPA, `/api/*`, auth/host middleware.
+pub fn build_router(options: &ServeOptions, token: String) -> Router {
+    let workspace = options
+        .workspace
+        .canonicalize()
+        .unwrap_or_else(|_| options.workspace.clone());
+
+    let provider = crate::user_config::resolve_provider(None);
+    let model = crate::user_config::resolve_model(None, &provider);
+    let dist = static_files::dist_dir();
+
+    if !dist.join("index.html").exists() {
+        eprintln!(
+            "[kairo] warning: web UI not found at {} — run `npm run build` in kairo/web",
+            dist.display()
+        );
+    }
+
+    let state = Arc::new(AppState {
+        token,
+        workspace,
+        model,
+        dist: dist.clone(),
+        version: env!("CARGO_PKG_VERSION"),
+    });
+
+    let api: Router<Arc<AppState>> = Router::new()
+        .route("/health", get(routes::health::health))
+        .route_layer(middleware::from_fn_with_state(
+            Arc::clone(&state),
+            auth::require_api_auth,
+        ));
+
+    Router::new()
+        .route("/", get(static_files::index))
+        .nest("/api", api)
+        .nest_service("/assets", static_files::asset_service(&dist))
+        .nest_service("/robots.txt", static_files::robots_service(&dist))
+        .fallback(static_files::spa_fallback)
+        .layer(middleware::from_fn_with_state(
+            Arc::clone(&state),
+            auth::host_guard,
+        ))
+        .with_state(state)
+}

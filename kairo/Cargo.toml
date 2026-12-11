@@ -38,7 +38,18 @@ path = "src/bin/benchmark.rs"
 required-features = ["benchmark"]
 
 [features]
-default = []
+# `web` is on by default so `cargo build` / `cargo install` produce a binary
+# with `kairo serve`. Library consumers can opt out with
+# `default-features = false`.
+default = ["web"]
+# Local HTTP server (`kairo serve`).
+web = [
+    "dep:axum",
+    "dep:tower-http",
+    "dep:tokio-stream",
+    "dep:include_dir",
+    "dep:getrandom",
+]
 # Dev/eval only — not installed by `cargo install kairo`.
 benchmark = []
 
@@ -61,3 +72,10 @@ tempfile = "3"
 mpatch = "1.6.4"
 ratatui = "0.29"
 crossterm = "0.28"
+
+# Server (`web` feature). Optional so the library can be embedded without Axum.
+axum = { version = "0.8", optional = true }
+tower-http = { version = "0.6", features = ["fs"], optional = true }
+tokio-stream = { version = "0.1", optional = true }
+include_dir = { version = "0.7", optional = true }
+getrandom = { version = "0.2", optional = true }

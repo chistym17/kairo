@@ -37,6 +37,8 @@ pub enum Command {
     Health,
     /// Full-screen Ratatui shell (live agent events; `--demo` for static chrome).
     Tui,
+    /// Local browser UI (`kairo serve`).
+    Serve,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +62,10 @@ pub struct CliArgs {
     pub verbose: bool,
     /// `kairo tui --demo` — static layout shell without opening an agent.
     pub tui_demo: bool,
+    /// `kairo serve --port` (0 = ephemeral).
+    pub serve_port: u16,
+    /// `kairo serve --open/--no-open` (default: open the browser).
+    pub serve_open: bool,
 }
 
 /// How bare `kairo` presents itself. Explicit subcommands always win.
@@ -122,6 +128,8 @@ pub fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
             session: SessionArg::New,
             verbose: false,
             tui_demo: false,
+            serve_port: 4317,
+            serve_open: true,
         }));
     }
 
@@ -137,16 +145,21 @@ pub fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
         "config" => (Command::Config, &args[1..]),
         "health" => (Command::Health, &args[1..]),
         "tui" => (Command::Tui, &args[1..]),
+        "serve" => (Command::Serve, &args[1..]),
         // Flags without a subcommand → agent (e.g. `kairo --edit-policy auto`).
         flag if flag.starts_with('-') => (Command::Agent, args),
         other => {
             return Err(format!(
-                "unknown subcommand '{other}'. Use: ask | agent | config | health | tui\n\
+                "unknown subcommand '{other}'. Use: ask | agent | config | health | tui | serve\n\
                  Bare `kairo` uses KAIRO_UI (tui|terminal; default tui).\n\
                  Try: kairo --help"
             ));
         }
     };
+
+    if matches!(command, Command::Serve) {
+        return parse_serve_args(rest);
+    }
 
     if matches!(command, Command::Config | Command::Health) {
         if rest.iter().any(|a| matches!(a.as_str(), "-h" | "--help")) {
@@ -170,6 +183,8 @@ pub fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
             session: SessionArg::Ephemeral,
             verbose: false,
             tui_demo: false,
+            serve_port: 4317,
+            serve_open: true,
         }));
     }
 
@@ -280,6 +295,8 @@ pub fn parse_args(args: &[String]) -> Result<Option<CliArgs>, String> {
         session,
         verbose,
         tui_demo: false,
+        serve_port: 4317,
+        serve_open: true,
     }))
 }
 
@@ -338,6 +355,69 @@ fn parse_tui_args(rest: &[String]) -> Result<Option<CliArgs>, String> {
         session: SessionArg::New,
         verbose,
         tui_demo,
+        serve_port: 4317,
+        serve_open: true,
+    }))
+}
+
+fn parse_serve_args(rest: &[String]) -> Result<Option<CliArgs>, String> {
+    let mut workspace: Option<PathBuf> = None;
+    let mut port: u16 = 4317;
+    let mut open = true;
+
+    let mut i = 0;
+    while i < rest.len() {
+        match rest[i].as_str() {
+            "-h" | "--help" => {
+                print_usage();
+                return Ok(None);
+            }
+            "--workspace" => {
+                let path = rest
+                    .get(i + 1)
+                    .ok_or_else(|| "--workspace requires a path".to_string())?;
+                workspace = Some(PathBuf::from(path));
+                i += 2;
+            }
+            "--port" => {
+                let raw = rest
+                    .get(i + 1)
+                    .ok_or_else(|| "--port requires a number (0 = ephemeral)".to_string())?;
+                port = raw.parse::<u16>().map_err(|_| {
+                    format!("invalid --port '{raw}' (use 0-65535; 0 picks a free port)")
+                })?;
+                i += 2;
+            }
+            "--open" => {
+                open = true;
+                i += 1;
+            }
+            "--no-open" => {
+                open = false;
+                i += 1;
+            }
+            flag if flag.starts_with('-') => {
+                return Err(format!("unknown serve flag {flag}"));
+            }
+            other => {
+                return Err(format!(
+                    "serve does not take positional arguments (got '{other}')"
+                ));
+            }
+        }
+    }
+
+    Ok(Some(CliArgs {
+        command: Command::Serve,
+        workspace,
+        edit_policy: None,
+        output: OutputFormat::Text,
+        task: None,
+        session: SessionArg::Ephemeral,
+        verbose: false,
+        tui_demo: false,
+        serve_port: port,
+        serve_open: open,
     }))
 }
 
@@ -345,7 +425,13 @@ impl CliArgs {
     pub fn mode(&self) -> AgentMode {
         match self.command {
             Command::Ask => AgentMode::Ask,
-            Command::Agent | Command::Config | Command::Health | Command::Tui => AgentMode::Agent,
+            Command::Agent
+            | Command::Config
+            | Command::Health
+            | Command::Tui
+            | Command::Serve => {
+                AgentMode::Agent
+            }
         }
     }
 }
@@ -539,5 +625,58 @@ mod tests {
             .unwrap();
         assert!(cli.verbose);
         assert!(!parse_args(&args(&["ask", "hi"])).unwrap().unwrap().verbose);
+    }
+
+    #[test]
+    fn serve_subcommand_defaults() {
+        let cli = parse_args(&args(&["serve"])).unwrap().unwrap();
+        assert_eq!(cli.command, Command::Serve);
+        assert_eq!(cli.serve_port, 4317);
+        assert!(cli.serve_open);
+        assert!(cli.workspace.is_none());
+        assert!(cli.task.is_none());
+    }
+
+    #[test]
+    fn serve_flags() {
+        let cli = parse_args(&args(&[
+            "serve",
+            "--workspace",
+            "/tmp/repo",
+            "--port",
+            "0",
+            "--no-open",
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            cli.workspace.as_deref(),
+            Some(std::path::Path::new("/tmp/repo"))
+        );
+        assert_eq!(cli.serve_port, 0);
+        assert!(!cli.serve_open);
+
+        let cli = parse_args(&args(&["serve", "--no-open", "--open"]))
+            .unwrap()
+            .unwrap();
+        assert!(cli.serve_open);
+    }
+
+    #[test]
+    fn serve_rejects_invalid_input() {
+        assert!(parse_args(&args(&["serve", "--port", "70000"]))
+            .unwrap_err()
+            .contains("invalid --port"));
+        assert!(parse_args(&args(&["serve", "--bogus"]))
+            .unwrap_err()
+            .contains("unknown serve flag"));
+        assert!(parse_args(&args(&["serve", "extra"]))
+            .unwrap_err()
+            .contains("positional"));
+    }
+
+    #[test]
+    fn serve_help_returns_none() {
+        assert!(parse_args(&args(&["serve", "--help"])).unwrap().is_none());
     }
 }

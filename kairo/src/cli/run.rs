@@ -22,6 +22,10 @@ pub async fn run(cli: CliArgs) -> Result<i32> {
         return Ok(0);
     }
 
+    if matches!(cli.command, Command::Serve) {
+        return run_serve(cli).await;
+    }
+
     if matches!(cli.command, Command::Tui) {
         crate::tui::run_with_options(crate::tui::TuiOptions {
             demo: cli.tui_demo,
@@ -88,6 +92,27 @@ pub async fn run(cli: CliArgs) -> Result<i32> {
 
     session.shutdown().context("failed to shut down session")?;
     Ok(code)
+}
+
+#[cfg(feature = "web")]
+async fn run_serve(cli: CliArgs) -> Result<i32> {
+    let workspace = resolve_workspace(cli.workspace.clone())?;
+    crate::server::serve(crate::server::ServeOptions {
+        workspace,
+        port: cli.serve_port,
+        open: cli.serve_open,
+    })
+    .await
+    .context("serve")?;
+    Ok(0)
+}
+
+#[cfg(not(feature = "web"))]
+async fn run_serve(_cli: CliArgs) -> Result<i32> {
+    anyhow::bail!(
+        "`kairo serve` is unavailable: this build has the `web` feature disabled \
+         (rebuild with `--features web`)"
+    )
 }
 
 async fn run_oneshot(

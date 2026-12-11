@@ -19,6 +19,10 @@ pub mod session;
 pub mod context;
 pub mod chat;
 
+/// Local HTTP server (`kairo serve`).
+#[cfg(feature = "web")]
+pub mod server;
+
 // Stable embedding surface — see `api` for docs and examples.
 pub use api::{
     AgentConfig, AgentEvent, AgentMode, AgentSession, ApprovalRequest, EditPolicy, EventStream,

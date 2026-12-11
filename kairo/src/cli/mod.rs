@@ -1,8 +1,8 @@
 //! Product CLI for `kairo`.
 //!
-//! Subcommands: `ask`, `agent`, `config`, `health`, `tui`. Bare `kairo` picks
-//! TUI or the classic REPL from `KAIRO_UI` (default: tui) and auto-detects the
-//! workspace from the nearest `.git` root.
+//! Subcommands: `ask`, `agent`, `config`, `health`, `tui`, `serve`. Bare `kairo`
+//! picks TUI or the classic REPL from `KAIRO_UI` (default: tui) and auto-detects
+//! the workspace from the nearest `.git` root.
 
 mod args;
 mod health;
@@ -26,6 +26,8 @@ Usage:
   kairo agent [--edit-policy confirm|auto|readonly] [--task \"…\" | \"…\"]
   kairo tui                          # force full-screen TUI
   kairo tui --demo                   # layout preview without opening a session
+  kairo serve [--workspace .] [--port 4317] [--no-open]
+                                     # browser UI on 127.0.0.1 (token auth)
   kairo config                       # view / edit provider, model, API key
   kairo health                       # check local readiness
 
@@ -51,6 +53,8 @@ Options:
   --task <text>          One-shot task (otherwise interactive)
   --session <id>         Resume a persisted session
   --new-session          Persist a new session (default for interactive)
+  --port <n>             serve: port on 127.0.0.1 (default 4317; 0 = ephemeral)
+  --open / --no-open     serve: open the browser (default: open)
   -v, --verbose          Show harness debug lines ([agent], [prompt], …)
                          Also: KAIRO_VERBOSE=1
   -h, --help             Show this help
