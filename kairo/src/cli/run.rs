@@ -96,6 +96,7 @@ pub async fn run(cli: CliArgs) -> Result<i32> {
 
 #[cfg(feature = "web")]
 async fn run_serve(cli: CliArgs) -> Result<i32> {
+    user_config::ensure_configured(io::stdin().is_terminal()).context("provider setup")?;
     let workspace = resolve_workspace(cli.workspace.clone())?;
     crate::server::serve(crate::server::ServeOptions {
         workspace,

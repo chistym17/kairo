@@ -4,9 +4,11 @@ import { Sessions } from "./routes/Sessions";
 import { Settings } from "./routes/Settings";
 import { Welcome } from "./routes/Welcome";
 
+const routeBase = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routeBase}>
       <Routes>
         <Route path="/" element={<Welcome />} />
         <Route path="/sessions" element={<Sessions />} />

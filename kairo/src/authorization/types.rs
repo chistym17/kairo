@@ -243,9 +243,6 @@ fn format_write_preview(content: &str) -> String {
         out.push_str(line);
         out.push('\n');
     }
-    if !content.ends_with('\n') && !content.is_empty() {
-        // already newline-terminated per line loop for content.lines(); ok
-    }
     out
 }
 

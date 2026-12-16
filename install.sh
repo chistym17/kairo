@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
-# Install the latest Kairo binary from GitHub Releases (no Rust required).
+# Install the latest Kairo binary from GitHub Releases (no Rust or Node required).
 #
-#   curl -fsSL https://kairo.so/install.sh | sh
+#   curl -fsSL https://github.com/chistym17/kairo/releases/latest/download/install.sh | sh
 #
 # Optional:
-#   KAIRO_VERSION=v0.2.1   # install a specific release tag (default: latest)
+#   KAIRO_VERSION=v0.2.2   # install a specific release tag (default: latest)
 #   KAIRO_INSTALL_DIR=~/.local/bin
 
 set -eu
@@ -45,7 +45,7 @@ case "${os_key}-${arch_key}" in
   darwin-aarch64) target="aarch64-apple-darwin" ;;
   darwin-x86_64) target="x86_64-apple-darwin" ;;
   *)
-    err "no prebuilt binary for ${os_key}/${arch_key} yet. Use: cargo install kairo"
+    err "no prebuilt binary for ${os_key}/${arch_key} yet. Build from source: https://github.com/${REPO}#build-from-source"
     ;;
 esac
 
@@ -72,6 +72,28 @@ say "Downloading ${asset} (${label})…"
 curl -fsSL "$download_url" -o "${tmpdir}/${asset}" || err "download failed: $download_url
 Is there a public Release with this asset on https://github.com/${REPO}/releases ?"
 
+checksum_url="${download_url}.sha256"
+if curl -fsSL "$checksum_url" -o "${tmpdir}/${asset}.sha256"; then
+  expected="$(awk 'NR == 1 { print $1 }' "${tmpdir}/${asset}.sha256")"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "${tmpdir}/${asset}" | awk '{ print $1 }')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "${tmpdir}/${asset}" | awk '{ print $1 }')"
+  else
+    actual=""
+  fi
+  if [ -n "$actual" ] && [ "$actual" != "$expected" ]; then
+    err "checksum mismatch for ${asset}; refusing to install"
+  fi
+  if [ -n "$actual" ]; then
+    say "Checksum verified."
+  else
+    say "No SHA-256 tool found; skipping checksum verification."
+  fi
+else
+  say "No published checksum for ${label}; skipping checksum verification."
+fi
+
 say "Extracting…"
 tar -C "$tmpdir" -xzf "${tmpdir}/${asset}"
 bin_path="$(find "$tmpdir" -type f -name kairo | head -n 1)"
@@ -85,11 +107,13 @@ say ""
 say "Installed: ${INSTALL_DIR}/kairo"
 if ! printf '%s' ":$PATH:" | grep -q ":${INSTALL_DIR}:"; then
   say ""
-  say "Add this to your shell profile so \`kairo\` is found:"
+  say "Kairo is not on PATH in this terminal yet. Run:"
   say "  export PATH=\"${INSTALL_DIR}:\$PATH\""
+  say "Add that line to your shell profile (~/.profile or ~/.zshrc) to keep it."
 fi
 say ""
 say "Next:"
+say "  kairo config"
+say "  cd /path/to/a/small-trusted-repo"
 say "  kairo health"
-say "  # first run prompts for provider + API key, or set DEEPSEEK_API_KEY / GROQ_API_KEY"
-say "  cd /path/to/a/repo && kairo ask \"What does this project do?\""
+say "  kairo ask \"Give a short overview of this repo and identify its test command.\""

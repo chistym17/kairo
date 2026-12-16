@@ -33,6 +33,7 @@ export function Settings() {
         mode="agent"
         model={model}
         connected={frontendMode === "mock" || health !== null}
+        simulated={frontendMode === "mock"}
       />
       <main className="page">
         <h1>Settings</h1>

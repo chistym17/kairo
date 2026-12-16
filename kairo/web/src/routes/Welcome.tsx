@@ -99,13 +99,14 @@ export function Welcome() {
         mode={mode}
         model={MOCK_MODEL}
         connected={frontendMode === "mock" || !error}
+        simulated={frontendMode === "mock"}
         onSearch={() => setPaletteOpen(true)}
       />
       <main className="welcome">
         <div className="welcome-inner">
           <div className="eyebrow">
             <span className="pulse" />
-            v0.2.1 · local-first agent
+            v0.2.2 · local-first agent
           </div>
           <h1>
             A coding agent

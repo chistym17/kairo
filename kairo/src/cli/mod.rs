@@ -27,7 +27,7 @@ Usage:
   kairo tui                          # force full-screen TUI
   kairo tui --demo                   # layout preview without opening a session
   kairo serve [--workspace .] [--port 4317] [--no-open]
-                                     # browser UI on 127.0.0.1 (token auth)
+                                     # local browser UI on 127.0.0.1 (token auth)
   kairo config                       # view / edit provider, model, API key
   kairo health                       # check local readiness
 
@@ -42,8 +42,8 @@ Workspace (auto-detected; --workspace optional):
   3. current directory
 
 Provider config (~/.config/kairo/config.toml):
-  First run prompts for provider, API key, and model.
-  `kairo config` edits the same file later.
+  `kairo config` sets provider, API key, and model.
+  First run also prompts when a provider key is missing.
   Env vars (LLM_PROVIDER, *_API_KEY, MODEL_ID) override the file.
 
 Options:

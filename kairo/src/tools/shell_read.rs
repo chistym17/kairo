@@ -92,6 +92,9 @@ fn parse_sed_read(command: &str) -> Option<ShellFileReadIntent> {
         let n: u32 = nums.parse().ok()?;
         (n, n)
     };
+    if start == 0 || end < start {
+        return None;
+    }
     let path = parts.last()?;
     if path.contains('p') || path.starts_with('-') {
         return None;
@@ -139,5 +142,11 @@ mod tests {
     fn detects_head_n() {
         let i = detect_shell_file_read("head -n 50 backend/views.py").unwrap();
         assert_eq!(i.limit, 50);
+    }
+
+    #[test]
+    fn ignores_reversed_or_zero_sed_range() {
+        assert!(detect_shell_file_read("sed -n '20,10p' src/main.rs").is_none());
+        assert!(detect_shell_file_read("sed -n '0,10p' src/main.rs").is_none());
     }
 }

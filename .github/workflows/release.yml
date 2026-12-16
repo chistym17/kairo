@@ -1,5 +1,5 @@
-# Build kairo binaries and attach them to a GitHub Release when a version tag is pushed.
-# Example: git tag v0.2.1 && git push origin v0.2.1
+# Build embedded-UI kairo binaries and attach them to a GitHub Release when a
+# version tag is pushed. Example: git tag v0.2.2 && git push origin v0.2.2
 
 name: Release
 
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to rebuild/upload (e.g. v0.2.1). Leave empty to build without publishing."
+        description: "Existing tag to rebuild/upload (e.g. v0.2.2). Leave empty to build without publishing."
         required: false
         default: ""
 
@@ -19,6 +19,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  NODE_VERSION: "22"
 
 jobs:
   build:
@@ -42,6 +43,29 @@ jobs:
         with:
           ref: ${{ inputs.tag != '' && inputs.tag || github.ref }}
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: kairo/web/package-lock.json
+
+      - name: Build embedded browser UI
+        working-directory: kairo/web
+        env:
+          VITE_KAIRO_MODE: http
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Verify browser UI bundle exists
+        run: |
+          test -f kairo/web/dist/index.html
+          test -d kairo/web/dist/assets
+          echo "Embedded UI bundle ready."
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -60,7 +84,7 @@ jobs:
           cp "$bin" dist/"$asset"/kairo
           chmod +x dist/"$asset"/kairo
           tar -C dist -czf "dist/${asset}.tar.gz" "$asset"
-          shasum -a 256 "dist/${asset}.tar.gz" | tee "dist/${asset}.tar.gz.sha256"
+          (cd dist && shasum -a 256 "${asset}.tar.gz" > "${asset}.tar.gz.sha256")
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -76,6 +100,11 @@ jobs:
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag != '' && inputs.tag || github.ref }}
+
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
@@ -92,6 +121,7 @@ jobs:
           name: Kairo ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
           generate_release_notes: true
           files: |
+            install.sh
             dist/*.tar.gz
             dist/*.sha256
           fail_on_unmatched_files: true

@@ -2,6 +2,27 @@
 
 All notable changes to the **Kairo** crate are documented here.
 
+## [0.2.2] — 2026-12-17 — launch and distribution
+
+### Packaging and onboarding
+
+- Release workflow now builds the HTTP-mode browser UI before Rust and fails if
+  the embeddable bundle is missing
+- Release assets include the installer and checksum sidecars; installer verifies
+  SHA-256 when available and prints a clear PATH/setup sequence
+- `kairo serve` now runs provider setup/credential validation before starting
+- Public docs use the GitHub Pages project/demo and GitHub Release installer
+  instead of the unrelated legacy domain
+- Browser UI shows a persistent “simulated run” banner and replay control in mock
+  builds; demo routing supports a configured base path
+- Added project landing page, architecture notes, and audit triage; removed
+  tracked local session output and stale frontend documentation
+
+### Fixes
+
+- Removed a no-op branch in write preview formatting
+- Reversed/zero sed read ranges no longer produce a one-line read intent
+
 ## [0.2.1] — 2026-09-28 — safety + ask/agent
 
 ### Security

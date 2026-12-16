@@ -195,7 +195,7 @@ pub fn ensure_configured(interactive: bool) -> Result<()> {
             "no LLM credentials configured.\n\
              Set GROQ_API_KEY / DEEPSEEK_API_KEY / AGENTROUTER_API_KEY (and optional LLM_PROVIDER),\n\
              or create {} with provider, api_key, and model.\n\
-             Run `kairo` in a terminal to use the setup wizard.",
+             Run `kairo config` in a terminal to configure Kairo.",
             path.display()
         );
     }

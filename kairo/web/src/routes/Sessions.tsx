@@ -80,6 +80,7 @@ export function Sessions() {
         mode="agent"
         model={MOCK_MODEL}
         connected={!error}
+        simulated={frontendMode === "mock"}
       />
       <main className="page">
         <h1>Sessions</h1>

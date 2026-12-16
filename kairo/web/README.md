@@ -1,100 +1,92 @@
-# Kairo Web (frontend)
+# Kairo Web
 
-The browser frontend for Kairo. This is the **mock-data implementation** of the
-design in [`../../kairo-minimal.html`](../../kairo-minimal.html); the real
-`kairo serve` API is not wired yet.
+React/Vite frontend for Kairo. It has two modes sharing the same screens:
 
-## Run
+- **Live (`VITE_KAIRO_MODE=http`, default):** talks to the local `kairo serve`
+  API over HTTP and SSE. This is what release binaries embed.
+- **Mock (`VITE_KAIRO_MODE=mock`):** runs a fixed, scripted session in memory
+  with no `/api` calls. This powers the public hosted demo.
+
+The public demo is clearly labeled as simulated in the UI. It never edits files
+or calls a model provider.
+
+## Develop against the local server
+
+Terminal 1:
+
+```bash
+cd /path/to/kairo
+cargo run -p kairo -- serve --workspace /path/to/repo --port 4317 --no-open
+```
+
+Terminal 2:
 
 ```bash
 cd kairo/web
-npm install
+npm ci
 npm run dev
-# http://127.0.0.1:5173
 ```
 
-Build and checks:
+Open the tokenized `http://127.0.0.1:4317/?token=…` URL once so the browser
+receives the `HttpOnly` cookie, then open `http://127.0.0.1:5173`. Use
+`127.0.0.1` rather than `localhost` unless `VITE_KAIRO_TOKEN` is set.
+
+## Mock demo locally
 
 ```bash
-npm run build
-npm test
-npm run lint
+cd kairo/web
+npm ci
+VITE_KAIRO_MODE=mock npm run build
+npm run preview
 ```
+
+Open `/demo` (or `/s/demo?mode=ask`). The public build additionally sets
+`VITE_BASE_PATH=/kairo/` and `VITE_PROJECT_URL=https://chistym17.github.io/kairo/`;
+the Pages workflow assembles and deploys it with `site/`.
 
 ## Routes
 
 | Route | Screen |
 |---|---|
-| `/` | Welcome, workspace, mode, recent workspaces |
-| `/s/:id` | Session workbench |
-| `/demo` | Auto-playing demo session |
-| `/sessions` | Session browser |
+| `/` | Welcome: workspace, mode, recent workspaces |
+| `/s/:id` | Session workbench (live or mock depending on build mode) |
+| `/demo` | Auto-playing simulated session |
+| `/s/demo?mode=ask` | Simulated ask-mode session |
+| `/sessions` | Session browser (mock data in demo build) |
 | `/settings` | Provider/model/server summary |
 
-`/s/demo?mode=ask` starts the ask-mode demo.
+## Scripts and checks
 
-## What works
+```bash
+npm ci
+npm run lint
+npm test
+VITE_KAIRO_MODE=http npm run build
+```
 
-- Welcome → session → exploring → plan → approval → diff → verify → result.
-- Ask mode, reject, stop, and error states.
-- Diff drawer, command palette (`⌘K` / `Ctrl+K`), session drawer.
-- Keyboard: `Enter` send, `Shift+Enter` newline, `Esc` close/stop, `a/t/r`
-  approval actions, `d` diff.
-- Responsive at 1440, 1024, and 390 widths.
-- One token set in `src/styles.css`; no layered prototype CSS.
+`npm run build` type-checks and writes `dist/`. Cargo's `build.rs` embeds
+`dist/` into release binaries when present; the release workflow builds it
+before Rust and fails if `dist/index.html` is missing.
 
 ## Structure
 
 ```
 src/
-  components/   AppHeader, StepStrip, Transcript, Approval, ResultCard,
-                ActivityRow, Markdown, Composer, Rails, DiffDrawer,
-                CommandPalette
-  lib/          types, mock scenario, reducer/hook, formatters, tests
+  components/   AppHeader (demo banner), StepStrip, Transcript, Approval,
+                ResultCard, ActivityRow, Markdown, Composer, Rails,
+                DiffDrawer, CommandPalette
+  lib/          types, mock scenario, reducer/hook, live client/hook, tests
   routes/       Welcome, Session, Sessions, Settings
   styles.css    design tokens + component styles
-  App.tsx       router
+  App.tsx       router (respects Vite base path)
 ```
-
-## Mock behavior
-
-- `src/lib/session.ts` schedules the scripted run with `setTimeout`.
-- `src/lib/mock.ts` holds the scenario, diff, plan, sessions, and results.
-- State is in memory. A reload resets the session.
-- No API or backend calls. Fonts load from Google Fonts.
-
-## Design reference
-
-- Visual reference: `../../kairo-minimal.html` (read-only; do not edit).
-- Tokens: `--bg`, `--panel`, `--border`, `--text`, `--muted`, `--signature`,
-  `--mint`, `--success`, `--danger`.
-- Fonts: Geist, Geist Mono, Instrument Serif (Google Fonts for now).
-
-## Screenshots
-
-| Screen | File |
-|---|---|
-| Welcome, 1440 | `docs/screens/welcome.jpg` |
-| Approval, 1440 | `docs/screens/wide.jpg` |
-| Approval, 1024 | `docs/screens/medium.jpg` |
-| Approval, 390 | `docs/screens/narrow.jpg` |
-| Result, 1440 | `docs/screens/wideResult.jpg` |
-| Result, 390 | `docs/screens/narrowResult.jpg` |
-| Welcome, 390 | `docs/screens/welcomeNarrow.jpg` |
 
 ## Known limitations
 
-- Mock only: no `kairo serve`, SSE, real sessions, or persistence.
-- Reload resets to the welcome screen.
-- Code blocks are styled but not syntax-highlighted (Shiki is not wired yet).
-- The approval diff scrolls horizontally on narrow screens.
-- Fonts load from Google Fonts; self-host before shipping offline.
-- Rail and sessions drawers focus the first control, but do not trap focus.
-
-## Next
-
-1. Add the typed `KairoClient` adapter for `kairo serve` + SSE.
-2. Persist session snapshots and reconnect with `since=`.
-3. Self-host fonts.
-4. Add Shiki highlighting.
-5. Add Playwright coverage for the demo flow.
+- The mock demo is scripted; it is not evidence of live model performance.
+- Mock state is in memory; reload resets the session (or replays `/demo`).
+- Code blocks are styled but not syntax-highlighted.
+- Diff views scroll horizontally on narrow screens.
+- Fonts load from Google Fonts.
+- Rail/sessions drawers focus their first control but do not trap focus.
+- The local server is loopback-only; do not deploy live mode publicly.

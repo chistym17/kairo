@@ -9,6 +9,7 @@ __pycache__/
 *.pyc
 
 # Agent local state
+sessions/
 kairo/sessions/
 kairo/logs/
 kairo/benchmarks/worktrees/
@@ -36,8 +37,6 @@ AGENT_ISSUES.oracle.md
 kairo/TODO-UX.md
 problems.txt
 
-cargo publish -p kairo
-cargo install kairo --force
 design-report.md
 docs/final-design-plan.md
 

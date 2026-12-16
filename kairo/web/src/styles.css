@@ -228,6 +228,34 @@ kbd {
   margin-left: 6px;
 }
 
+.demo-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  flex: none;
+  padding: 7px 16px;
+  border-bottom: 1px solid rgba(185, 168, 255, 0.25);
+  background: rgba(185, 168, 255, 0.08);
+  color: #d6cffc;
+  font-size: 12px;
+}
+
+.demo-banner-btn,
+.demo-banner-link {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.demo-banner-btn {
+  padding: 2px 9px;
+}
+
+.demo-banner-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ── welcome ────────────────────────────────────────────────────────────── */
 
 .welcome {
@@ -1287,6 +1315,9 @@ kbd {
   .app-header {
     gap: 10px;
     padding: 0 12px;
+  }
+  .demo-banner {
+    padding: 7px 12px;
   }
   .welcome-inner {
     padding: 48px 16px 48px;

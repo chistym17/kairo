@@ -311,6 +311,8 @@ function SessionScreen({
         mode={session.state.mode}
         model={model}
         connected={connected}
+        simulated={demo}
+        onReplay={demo ? handleNew : undefined}
         onMenu={() => {
           setPaletteOpen(false);
           setDiffOpen(false);
