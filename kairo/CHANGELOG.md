@@ -2,7 +2,7 @@
 
 All notable changes to the **Kairo** crate are documented here.
 
-## [0.2.2] — 2026-12-17 — launch and distribution
+## [0.2.2] — 2026-12-18 — launch and distribution
 
 ### Packaging and onboarding
 
@@ -14,9 +14,12 @@ All notable changes to the **Kairo** crate are documented here.
 - Public project page and simulated demo deploy together as one React SPA on
   Vercel (`/` landing, `/demo` mock UI) via `vercel.json`; the agent runtime
   remains local and is never hosted publicly
-- Added a componentized React landing page with shadcn-style Button, Badge, and
-  Card primitives, interactive workflow tabs, scroll/pointer effects, and
-  responsive layouts; removed the separate plain-HTML landing page
+- Added a componentized React landing page with local workflow tabs, compact
+  install section, and responsive layout; removed the separate plain-HTML
+  landing page
+- Added the `/docs` section with overview, install, usage, architecture,
+  security, and scope pages, plus responsive sidebar, TOC, mobile drawer, and
+  copyable command blocks
 - Bundled Geist, Geist Mono, and Instrument Serif locally via Fontsource so the
   public site makes no Google Fonts requests; cleaned up decorative dots, labels
   over the screenshot, and dash/middle-dot copy
@@ -29,6 +32,8 @@ All notable changes to the **Kairo** crate are documented here.
 - Demo routing supports a configured base path
 - Added architecture notes and audit triage; removed tracked local session
   output and stale frontend documentation
+- Refreshed frontend and Rust dependency lockfiles; upgraded Vitest to 5.1.2
+  with a clean `npm audit`
 
 ### Fixes
 
