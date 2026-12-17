@@ -81,9 +81,11 @@ stay on the machine. Relevant source and prompt context are sent to the chosen
 model provider.
 
 **The hosted demo is a separate mock build.** `VITE_KAIRO_MODE=mock` schedules a
-fixed UI scenario with no backend calls. Live mode is the default for local
-builds and release binaries. Keeping these builds separate avoids exposing the
-agent server publicly and lets reviewers inspect the interaction model without
+fixed UI scenario with no backend calls. The public Vercel deployment serves a
+React landing page at `/` and this static mock app at `/demo`; it contains no
+agent server or provider credentials. Live mode is the default for local builds
+and release binaries. Keeping these builds separate avoids exposing the agent
+server publicly and lets reviewers inspect the interaction model without
 credentials.
 
 **One runtime, two shells.** The browser UI maps public events into the same

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm ci --prefix kairo/web",
+  "buildCommand": "node scripts/build-vercel.mjs",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/demo", "destination": "/index.html" },
+    { "source": "/demo/", "destination": "/index.html" },
+    { "source": "/s/:path*", "destination": "/index.html" },
+    { "source": "/sessions", "destination": "/index.html" },
+    { "source": "/settings", "destination": "/index.html" },
+    { "source": "/docs", "destination": "/index.html" },
+    { "source": "/docs/", "destination": "/index.html" },
+    { "source": "/docs/:path*", "destination": "/index.html" }
+  ]
+}

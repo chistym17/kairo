@@ -8,6 +8,10 @@ logs/
 __pycache__/
 *.pyc
 
+# Combined static deployment output (Vercel)
+/dist/
+.vercel/
+
 # Agent local state
 sessions/
 kairo/sessions/

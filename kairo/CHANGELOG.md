@@ -11,12 +11,24 @@ All notable changes to the **Kairo** crate are documented here.
 - Release assets include the installer and checksum sidecars; installer verifies
   SHA-256 when available and prints a clear PATH/setup sequence
 - `kairo serve` now runs provider setup/credential validation before starting
-- Public docs use the GitHub Pages project/demo and GitHub Release installer
-  instead of the unrelated legacy domain
+- Public project page and simulated demo deploy together as one React SPA on
+  Vercel (`/` landing, `/demo` mock UI) via `vercel.json`; the agent runtime
+  remains local and is never hosted publicly
+- Added a componentized React landing page with shadcn-style Button, Badge, and
+  Card primitives, interactive workflow tabs, scroll/pointer effects, and
+  responsive layouts; removed the separate plain-HTML landing page
+- Bundled Geist, Geist Mono, and Instrument Serif locally via Fontsource so the
+  public site makes no Google Fonts requests; cleaned up decorative dots, labels
+  over the screenshot, and dash/middle-dot copy
+- Public docs use the Vercel deployment and GitHub Release installer instead of
+  the unrelated legacy domain
 - Browser UI shows a persistent “simulated run” banner and replay control in mock
-  builds; demo routing supports a configured base path
-- Added project landing page, architecture notes, and audit triage; removed
-  tracked local session output and stale frontend documentation
+  builds; the public demo now keeps the session sidebar, live plan rail, and a
+  disabled composer around a minimal paced run with loading indicators and
+  shorter copy
+- Demo routing supports a configured base path
+- Added architecture notes and audit triage; removed tracked local session
+  output and stale frontend documentation
 
 ### Fixes
 

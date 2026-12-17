@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import {
+  askResult,
   completedResult,
   INITIAL_PLAN,
   makeApproval,
@@ -311,74 +312,40 @@ export function useSession(initialMode: Mode = "agent") {
       dispatch({ type: "send", content });
 
       if (state.mode === "ask") {
-        const read = activity("read_file", "backend/app/services/iucn.py", "read 212 lines");
-        schedule(() => dispatch({ type: "activity", activity: read }), 400);
-        schedule(() => dispatch({ type: "activity_done", id: read.id }), 1000);
+        const read = activity("read_file", "backend/app/services/iucn.py");
+        schedule(() => dispatch({ type: "activity", activity: read }), 700);
+        schedule(() => dispatch({ type: "activity_done", id: read.id }), 1900);
         schedule(
-          () =>
-            dispatch({
-              type: "assistant",
-              content:
-                "Ask mode is read-only. `lookup_taxon` in `backend/app/services/iucn.py` builds the query from `(species, genus)`, which looks reversed. Switch to Agent mode to fix it.",
-            }),
-          1400,
+          () => dispatch({ type: "finish", result: askResult() }),
+          2300,
         );
-        schedule(() => dispatch({ type: "complete" }), 1800);
         return;
       }
 
-      const read = activity(
-        "read_file",
-        "backend/app/services/iucn.py",
-        "def lookup_taxon(genus, species):\n    params = build_taxon_query(species, genus)\n    …",
-        true,
-      );
-      const search = activity(
-        "search_code",
-        "“search_taxon”",
-        "backend/app/api/routes/search.py:88  search_taxon(...)\nbackend/app/services/iucn.py:41  def lookup_taxon",
-      );
-      const patch = activity(
-        "apply_patch",
-        "backend/app/services/iucn.py",
-        "awaiting approval",
-      );
+      const read = activity("read_file", "backend/app/services/iucn.py");
+      const search = activity("search_code", "search_taxon");
+      const patch = activity("apply_patch", "backend/app/services/iucn.py");
 
-      schedule(() => {
-        dispatch({ type: "plan", plan: markPlan(0) });
-        dispatch({
-          type: "assistant",
-          content: "I’ll start by reading the IUCN service.",
-        });
-        dispatch({ type: "activity", activity: read });
-      }, 400);
-
+      // Paced like a real run: each tool takes a moment and finishes before the
+      // next phase starts, with a short thinking gap before approval.
+      schedule(() => dispatch({ type: "plan", plan: markPlan(0) }), 300);
+      schedule(() => dispatch({ type: "activity", activity: read }), 700);
       schedule(() => {
         dispatch({ type: "activity_done", id: read.id });
         dispatch({ type: "plan", plan: markPlan(1) });
         dispatch({ type: "activity", activity: search });
-        dispatch({ type: "tick", tokens: 3200, elapsed: 5 });
-      }, 1300);
-
+      }, 1800);
       schedule(() => {
         dispatch({ type: "activity_done", id: search.id });
         dispatch({ type: "plan", plan: markPlan(2) });
-        dispatch({
-          type: "assistant",
-          content:
-            "I found the argument order in `backend/app/services/iucn.py`: the search call passes species where genus is expected.",
-        });
-        dispatch({ type: "tick", tokens: 6100, elapsed: 9 });
-      }, 2300);
-
+      }, 2900);
+      schedule(() => dispatch({ type: "activity", activity: patch }), 3500);
       schedule(() => {
-        dispatch({ type: "activity", activity: patch });
-        dispatch({ type: "tick", tokens: 7400, elapsed: 11 });
-      }, 3200);
-
+        dispatch({ type: "activity_done", id: patch.id });
+      }, 4200);
       schedule(() => {
         dispatch({ type: "approval", request: makeApproval() });
-      }, 3700);
+      }, 4500);
     },
     [state.phase, state.mode, clearTimers, schedule],
   );
@@ -397,13 +364,10 @@ export function useSession(initialMode: Mode = "agent") {
       const verify = activity(
         "run",
         "pytest backend/tests/test_iucn_service.py -q",
-        "collecting …",
-        true,
       );
       schedule(() => {
         dispatch({ type: "activity", activity: verify });
-        dispatch({ type: "tick", tokens: 9400, elapsed: 14 });
-      }, 400);
+      }, 500);
       schedule(() => {
         dispatch({
           type: "activity_done",
@@ -412,9 +376,8 @@ export function useSession(initialMode: Mode = "agent") {
         });
         dispatch({ type: "verification", verification: MOCK_VERIFICATION });
         dispatch({ type: "plan", plan: markPlan(4) });
-        dispatch({ type: "tick", tokens: 9400, elapsed: 18 });
         dispatch({ type: "finish", result: completedResult() });
-      }, 1500);
+      }, 2700);
     },
     [state.pendingApproval, clearTimers, schedule],
   );
@@ -423,8 +386,11 @@ export function useSession(initialMode: Mode = "agent") {
     if (!state.pendingApproval) return;
     clearTimers();
     dispatch({ type: "resolve_approval", resolution: "Rejected" });
-    dispatch({ type: "finish", result: rejectedResult() });
-  }, [state.pendingApproval, clearTimers]);
+    schedule(
+      () => dispatch({ type: "finish", result: rejectedResult() }),
+      450,
+    );
+  }, [state.pendingApproval, clearTimers, schedule]);
 
   const stop = useCallback(() => {
     clearTimers();

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { AppHeader } from "../components/AppHeader";
 import { CommandPalette } from "../components/CommandPalette";
 import { Composer } from "../components/Composer";
@@ -14,18 +14,10 @@ import {
   KairoApiError,
   kairoClient,
 } from "../lib/kairoClient";
-import {
-  MOCK_BRANCH,
-  MOCK_DIFF,
-  MOCK_FILE,
-  MOCK_MODEL,
-  MOCK_PROMPT,
-  MOCK_SESSIONS,
-  MOCK_WORKSPACE,
-} from "../lib/mock";
+import { MOCK_DIFF, MOCK_FILE } from "../lib/mock";
 import { useLiveSession } from "../lib/useLiveSession";
-import { useSession } from "../lib/session";
 import { toSessionSummary } from "../lib/summaries";
+import { DemoSession } from "./DemoSession";
 import type {
   DiffLine,
   Mode,
@@ -71,41 +63,6 @@ interface SessionScreenProps {
   onSelectSession: (id: string) => void;
   onSessionsPage: () => void;
   onDiffRequest?: (path: string) => Promise<DiffLine[]>;
-}
-
-function DemoSession() {
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const initialMode: Mode = params.get("mode") === "ask" ? "ask" : "agent";
-  const session = useSession(initialMode);
-
-  const sendRef = useRef(session.send);
-  sendRef.current = session.send;
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => sendRef.current(MOCK_PROMPT), 700);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  return (
-    <SessionScreen
-      session={session}
-      workspace={MOCK_WORKSPACE}
-      branch={MOCK_BRANCH}
-      model={MOCK_MODEL}
-      connected
-      notice={null}
-      error={null}
-      sessions={MOCK_SESSIONS}
-      demo
-      onNew={() => {
-        session.reset();
-        navigate("/s/demo");
-      }}
-      onSelectSession={(id) => navigate(`/s/${id}`)}
-      onSessionsPage={() => navigate("/sessions")}
-    />
-  );
 }
 
 function LiveSession({ id }: { id: string }) {

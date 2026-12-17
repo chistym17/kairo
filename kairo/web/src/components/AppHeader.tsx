@@ -30,18 +30,31 @@ export function AppHeader({
     <>
       <header className="app-header">
         {onMenu && (
-          <button className="menu-btn" onClick={onMenu} aria-label="Sessions">
-            Menu
+          <button
+            type="button"
+            className="menu-btn"
+            onClick={onMenu}
+            aria-label="Sessions"
+          >
+            Sessions
           </button>
         )}
-        <Link className="logo" to="/">
-          <span className="mark">◆</span>
-          <em>kairo</em>
+        <Link className="logo" to="/" aria-label="Kairo home">
+          <span className="mark" aria-hidden="true">
+            ◆
+          </span>
+          <em aria-hidden="true">kairo</em>
         </Link>
-        <span className="header-meta mono hide-md">{workspace}</span>
-        <span className="header-meta mono hide-md">⎇ {branch}</span>
+        {!simulated && (
+          <>
+            <span className="header-meta mono hide-md">{workspace}</span>
+            <span className="header-meta mono hide-md">⎇ {branch}</span>
+          </>
+        )}
         <span className="badge">{mode}</span>
-        <span className="header-meta mono hide-md">{model}</span>
+        {!simulated && (
+          <span className="header-meta mono hide-md">{model}</span>
+        )}
         <span className="spacer" />
         {!simulated && (
           <nav className="header-nav hide-sm">
@@ -50,32 +63,37 @@ export function AppHeader({
           </nav>
         )}
         <span className="header-status hide-sm">
-          <span className="dot" />
+          <span className="dot" aria-hidden="true" />
           {simulated ? "simulated" : connected ? "connected" : "offline"}
         </span>
         {!simulated && onSearch && (
-          <button className="search-btn hide-sm" onClick={onSearch}>
+          <button type="button" className="search-btn hide-sm" onClick={onSearch}>
             Search
             <kbd>⌘K</kbd>
           </button>
         )}
       </header>
       {simulated && (
-        <div className="demo-banner" role="status">
-          <span>
+        <div className="demo-banner">
+          <span className="demo-banner-text">
             Interactive demo · simulated run · no files or API calls
           </span>
-          <span className="spacer" />
-          {onReplay && (
-            <button className="demo-banner-btn" onClick={onReplay}>
-              Replay
-            </button>
-          )}
-          {projectUrl && (
-            <a className="demo-banner-link" href={projectUrl}>
-              About Kairo
-            </a>
-          )}
+          <div className="demo-banner-actions">
+            {onReplay && (
+              <button
+                type="button"
+                className="demo-banner-btn"
+                onClick={onReplay}
+              >
+                Replay
+              </button>
+            )}
+            {projectUrl && (
+              <a className="demo-banner-link" href={projectUrl}>
+                About Kairo
+              </a>
+            )}
+          </div>
         </div>
       )}
     </>

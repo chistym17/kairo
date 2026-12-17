@@ -2,10 +2,15 @@
 
 Canonical public URLs for this release line:
 
-- Project page: https://chistym17.github.io/kairo/
-- Simulated demo: https://chistym17.github.io/kairo/demo/
+- Project page: https://YOUR_VERCEL_DOMAIN/ (static Vercel deployment)
+- Simulated demo: https://YOUR_VERCEL_DOMAIN/demo/ (same Vercel deployment)
 - Installer: https://github.com/chistym17/kairo/releases/latest/download/install.sh
 - Releases: https://github.com/chistym17/kairo/releases
+
+The Vercel deployment is static-only: it hosts the project page and the
+simulated browser demo. The real agent runtime is installed locally and is never
+deployed as a public service. Replace `YOUR_VERCEL_DOMAIN` with the domain
+connected in Vercel before publishing docs.
 
 The legacy `kairo.so` domain is not a Kairo project site and must not be used in
 public install or documentation links.
@@ -30,6 +35,12 @@ npm ci
 npm run lint
 npm test
 VITE_KAIRO_MODE=http npm run build
+
+cd ../..
+node scripts/build-vercel.mjs
+test -f dist/index.html
+test -f dist/robots.txt
+ls dist/assets/demo-*.jpg
 ```
 
 ## GitHub Release binaries and installer
@@ -49,19 +60,27 @@ git push origin v0.2.2
 
 Manual rebuild for an existing tag: Actions → Release → Run workflow → enter the tag.
 
-## Static project page and simulated demo
+## Vercel combined project page and simulated demo
 
-Pushing to `main` (or running the Pages workflow manually) triggers
-`.github/workflows/pages.yml`. It:
+Import the repository into Vercel with the repository root as the project root.
+`vercel.json` configures the deployment:
 
-1. Builds `kairo/web` with `VITE_KAIRO_MODE=mock` and `VITE_BASE_PATH=/kairo/`.
-2. Assembles `site/` plus the demo under `_site/demo/`.
-3. Copies `demo/index.html` to `demo/404.html` for client-side route refreshes.
-4. Deploys to GitHub Pages.
+1. Runs `npm ci --prefix kairo/web` to install frontend dependencies.
+2. Runs `node scripts/build-vercel.mjs`, which builds `kairo/web` with
+   `VITE_KAIRO_MODE=mock`, `VITE_PUBLIC_SITE=1`, `VITE_BASE_PATH=/`, and
+   `VITE_PROJECT_URL=/`.
+3. Publishes `dist/` as a single React SPA: landing page at `/`, mock demo
+   routes at `/demo` and `/s/*`, and hashed assets under `/assets/`.
+4. Rewrites `/demo`, `/demo/`, `/s/*`, `/sessions`, and `/settings` to
+   `/index.html` so direct refreshes work.
 
-Requirements: repository Pages source must allow GitHub Actions, and the
-repository must be public for reviewers without GitHub access. Verify the
-deployed demo has no `/api/` requests and clearly labels itself simulated.
+No Vercel environment variables are required for the build; the script forces
+mock mode and enables the React landing route. After connecting the custom
+domain in Vercel, replace `YOUR_VERCEL_DOMAIN` in the READMEs and this checklist.
+Verify the production site in an incognito browser: `/`, `/demo/`, direct
+`/s/demo?mode=ask` refresh, workflow tabs, Replay, simulated banner, and no
+`/api/` or model-provider requests. Confirm no live agent server or provider key
+is configured on Vercel.
 
 ## Fresh-install smoke
 
@@ -105,8 +124,11 @@ Confirm the printed tokenized URL serves the browser app with no
 - [ ] Read-only `kairo ask` works against a real provider; workspace remains unchanged
 - [ ] Scoped confirm-mode task shows approval, diff, and honest verification
 - [ ] Reject/stop paths leave no unauthorized pending edit
-- [ ] Pages project page and `/demo/` load, navigate, refresh, and replay in an incognito browser
-- [ ] Public demo makes no `/api/` or model-provider requests
+- [ ] Vercel project page `/` and demo `/demo/` load, navigate, refresh, and replay in an incognito browser
+- [ ] Direct refreshes on `/s/demo?mode=ask`, `/sessions`, and `/settings` work
+- [ ] Public demo is mock-only and makes no `/api/` or model-provider requests
+- [ ] `YOUR_VERCEL_DOMAIN` placeholders are replaced with the connected Vercel domain
+- [ ] No live agent server is deployed publicly, and no provider credentials are present in Vercel
 - [ ] `kairo.so` is not referenced in public docs or install commands
 - [ ] Release notes match actual supported platforms and limitations
 - [ ] Record a short real end-to-end demo video for the project page when capture tooling and a provider key are available; label simulated footage clearly

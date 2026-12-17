@@ -9,7 +9,7 @@ import type {
 } from "./types";
 
 export const MOCK_PROMPT =
-  "when I search the IUCN form for Cervus elaphus I get the wrong taxon — genus and species look mixed up. can you fix it?";
+  "IUCN search mixes up genus and species for Cervus elaphus. Can you fix it?";
 
 export const MOCK_WORKSPACE = "~/projects/wildlife-api";
 export const MOCK_BRANCH = "fix/iucn-search-args";
@@ -24,10 +24,10 @@ export const MOCK_CONTEXT_FILES = [
 ];
 
 export const INITIAL_PLAN: PlanStep[] = [
-  { text: "Read backend/app/services/iucn.py", done: false },
-  { text: "Find search_taxon call sites", done: false },
+  { text: "Read iucn.py", done: false },
+  { text: "Find call sites", done: false },
   { text: "Patch argument order", done: false },
-  { text: "Verify backend/tests/test_iucn_service.py", done: false },
+  { text: "Run tests", done: false },
 ];
 
 export const MOCK_DIFF: DiffLine[] = [
@@ -52,8 +52,8 @@ export function makeApproval(): ApprovalRequest {
   return {
     id: "approval-iucn",
     kind: "file edit",
-    summary: "Swap genus and species arguments in the taxon query",
-    reason: "Call site passes species where genus is expected",
+    summary: "Swap genus and species arguments",
+    reason: "The call passes species where genus is expected.",
     path: MOCK_FILE,
     added: 2,
     removed: 2,
@@ -75,10 +75,10 @@ export function completedResult(): ResultCardData {
   return {
     status: "completed",
     title: "completed · verified",
-    summary: "Fixed the argument order. pytest passed (4 tests).",
+    summary: "Swapped the arguments. pytest passed (4 tests).",
     changed: makeChanges(),
     verification: [MOCK_VERIFICATION],
-    footer: "1 file changed · 7 turns · 9.4k tokens · 00:18",
+    footer: "1 file changed",
   };
 }
 
@@ -86,7 +86,7 @@ export function rejectedResult(): ResultCardData {
   return {
     status: "rejected",
     title: "rejected",
-    summary: "Rejected, no changes were made to your files.",
+    summary: "Rejected. No files changed.",
     changed: [],
     verification: [],
     footer: "",
@@ -97,7 +97,7 @@ export function stoppedResult(): ResultCardData {
   return {
     status: "stopped",
     title: "stopped",
-    summary: "Stopped by you. No further changes were made.",
+    summary: "Stopped. No files changed.",
     changed: [],
     verification: [],
     footer: "",
@@ -109,7 +109,7 @@ export function askResult(): ResultCardData {
     status: "completed",
     title: "answered",
     summary:
-      "lookup_taxon builds the query from (species, genus), which looks reversed. Switch to Agent mode to fix it.",
+      "Arguments are reversed in lookup_taxon. Switch to Agent mode to fix it.",
     changed: [],
     verification: [],
     footer: "",
