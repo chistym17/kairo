@@ -2,15 +2,15 @@
 
 Canonical public URLs for this release line:
 
-- Project page: https://YOUR_VERCEL_DOMAIN/ (static Vercel deployment)
-- Simulated demo: https://YOUR_VERCEL_DOMAIN/demo/ (same Vercel deployment)
+- Project page: https://www.kairoagent.top/ (static Vercel deployment)
+- Simulated demo: https://www.kairoagent.top/demo/ (same Vercel deployment)
 - Installer: https://github.com/chistym17/kairo/releases/latest/download/install.sh
 - Releases: https://github.com/chistym17/kairo/releases
 
 The Vercel deployment is static-only: it hosts the project page and the
 simulated browser demo. The real agent runtime is installed locally and is never
-deployed as a public service. Replace `YOUR_VERCEL_DOMAIN` with the domain
-connected in Vercel before publishing docs.
+deployed as a public service. The connected public domain is
+https://www.kairoagent.top/; update the public URLs if the domain changes.
 
 The legacy `kairo.so` domain is not a Kairo project site and must not be used in
 public install or documentation links.
@@ -75,12 +75,12 @@ Import the repository into Vercel with the repository root as the project root.
    `/index.html` so direct refreshes work.
 
 No Vercel environment variables are required for the build; the script forces
-mock mode and enables the React landing route. After connecting the custom
-domain in Vercel, replace `YOUR_VERCEL_DOMAIN` in the READMEs and this checklist.
-Verify the production site in an incognito browser: `/`, `/demo/`, direct
-`/s/demo?mode=ask` refresh, workflow tabs, Replay, simulated banner, and no
-`/api/` or model-provider requests. Confirm no live agent server or provider key
-is configured on Vercel.
+mock mode and enables the React landing route. After connecting or changing the
+custom domain in Vercel, update the public URLs in the READMEs and this
+checklist. Verify the production site in an incognito browser: `/`, `/docs`,
+`/demo/`, direct `/s/demo?mode=ask` refresh, workflow tabs, Replay, simulated
+banner, and no `/api/` or model-provider requests. Confirm no live agent server
+or provider key is configured on Vercel.
 
 ## Fresh-install smoke
 
@@ -127,7 +127,7 @@ Confirm the printed tokenized URL serves the browser app with no
 - [ ] Vercel project page `/` and demo `/demo/` load, navigate, refresh, and replay in an incognito browser
 - [ ] Direct refreshes on `/s/demo?mode=ask`, `/sessions`, and `/settings` work
 - [ ] Public demo is mock-only and makes no `/api/` or model-provider requests
-- [ ] `YOUR_VERCEL_DOMAIN` placeholders are replaced with the connected Vercel domain
+- [ ] Public URLs use the connected Vercel domain (`https://www.kairoagent.top/`)
 - [ ] No live agent server is deployed publicly, and no provider credentials are present in Vercel
 - [ ] `kairo.so` is not referenced in public docs or install commands
 - [ ] Release notes match actual supported platforms and limitations

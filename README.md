@@ -6,8 +6,8 @@ Kairo reads a repository, proposes a scoped change, waits for your approval,
 then edits and reports what it verified. The terminal UI and local browser UI
 share one Rust runtime.
 
-[Project page](https://YOUR_VERCEL_DOMAIN/) ·
-[Interactive demo](https://YOUR_VERCEL_DOMAIN/demo/) ·
+[Project page](https://www.kairoagent.top/) ·
+[Interactive demo](https://www.kairoagent.top/demo/) ·
 [Releases](https://github.com/chistym17/kairo/releases) ·
 [Source](https://github.com/chistym17/kairo)
 
@@ -18,7 +18,7 @@ call a model.*
 
 ## Try the demo
 
-Open the [simulated browser demo](https://YOUR_VERCEL_DOMAIN/demo/) to see
+Open the [simulated browser demo](https://www.kairoagent.top/demo/) to see
 read, propose, approve, diff, verify, and result. It needs no installation,
 account, or API key. Because it is a scripted simulation, it does not show live
 model reliability.
