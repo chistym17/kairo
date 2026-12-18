@@ -40,7 +40,7 @@ pub fn sample_app() -> App {
             last_viewport: 0,
         },
         sidebar: SidebarState {
-            tab: SidebarTab::Plan,
+            tab: SidebarTab::Context,
             plan_done: 2,
             plan_total: 4,
             plan_steps: vec![
@@ -76,6 +76,7 @@ pub fn sample_app() -> App {
                 elapsed: "00:23".into(),
             },
         },
+        sidebar_collapsed: false,
         composer: ComposerState::new("Describe a change…"),
         status: StatusState {
             hint: "enter send · ? help · q quit".into(),

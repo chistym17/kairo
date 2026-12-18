@@ -71,6 +71,10 @@ pub fn handle_key(key: KeyEvent, app: &mut App) -> Action {
             app.clear_conversation();
             Action::Continue
         }
+        (KeyModifiers::CONTROL, KeyCode::Char('b')) => {
+            app.sidebar_collapsed = !app.sidebar_collapsed;
+            Action::Continue
+        }
 
         // Conversation scroll (works while the agent is busy).
         (KeyModifiers::NONE, KeyCode::PageUp) => {

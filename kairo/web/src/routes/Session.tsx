@@ -1,3 +1,4 @@
+import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AppHeader } from "../components/AppHeader";
@@ -54,6 +55,7 @@ interface SessionScreenProps {
   workspace: string;
   branch: string;
   model: string;
+  editPolicy: string;
   connected: boolean;
   notice: string | null;
   error: string | null;
@@ -113,9 +115,10 @@ function LiveSession({ id }: { id: string }) {
     <SessionScreen
       session={session}
       activeId={id}
-      workspace={session.info.workspace || "…"}
-      branch="—"
-      model={session.info.model || "…"}
+      workspace={session.info.workspace || ""}
+      branch=""
+      model={session.info.model || ""}
+      editPolicy={session.info.editPolicy || ""}
       connected={session.status === "live"}
       notice={notice}
       error={resumeError ?? session.error}
@@ -135,6 +138,7 @@ function SessionScreen({
   workspace,
   branch,
   model,
+  editPolicy,
   connected,
   notice,
   error,
@@ -145,7 +149,14 @@ function SessionScreen({
   onSessionsPage,
   onDiffRequest,
 }: SessionScreenProps) {
-  const [tab, setTab] = useState<SidebarTab>("plan");
+  const [tab, setTab] = useState<SidebarTab>("context");
+  const [railCollapsed, setRailCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem("kairo:rail-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [railOpen, setRailOpen] = useState(false);
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
@@ -259,6 +270,26 @@ function SessionScreen({
 
   const pending = session.state.pendingApproval;
   const drawerDiff = diff ?? { path: "", added: 0, removed: 0, lines: [] };
+  const railMeta = {
+    workspace,
+    branch,
+    model,
+    editPolicy,
+    sessionId: activeId,
+    connected,
+  };
+
+  const setRailCollapsedPersisted = (collapsed: boolean) => {
+    setRailCollapsed(collapsed);
+    try {
+      window.localStorage.setItem(
+        "kairo:rail-collapsed",
+        collapsed ? "1" : "0",
+      );
+    } catch {
+      // Storage can be unavailable in privacy modes; collapse still works.
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -359,8 +390,48 @@ function SessionScreen({
           />
         </main>
 
-        <aside className="rail rail-right">
-          <RailPanel state={session.state} tab={tab} setTab={setTab} />
+        <aside
+          className={`rail rail-right${railCollapsed ? " is-collapsed" : ""}`}
+          aria-label="Session details"
+        >
+          {railCollapsed ? (
+            <button
+              type="button"
+              className="rail-expand-btn"
+              onClick={() => setRailCollapsedPersisted(false)}
+              aria-label="Expand session panel"
+              aria-expanded={false}
+              title="Expand session panel"
+            >
+              <PanelRightOpen size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          ) : (
+            <>
+              <div className="rail-right-head">
+                <span className="rail-right-label mono">session</span>
+                <button
+                  type="button"
+                  className="rail-collapse-btn"
+                  onClick={() => setRailCollapsedPersisted(true)}
+                  aria-label="Collapse session panel"
+                  aria-expanded={true}
+                  title="Collapse session panel"
+                >
+                  <PanelRightClose
+                    size={15}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+              <RailPanel
+                state={session.state}
+                tab={tab}
+                setTab={setTab}
+                meta={railMeta}
+              />
+            </>
+          )}
         </aside>
       </div>
 
@@ -369,6 +440,7 @@ function SessionScreen({
         state={session.state}
         tab={tab}
         setTab={setTab}
+        meta={railMeta}
         onClose={() => setRailOpen(false)}
       />
       <SessionsDrawer

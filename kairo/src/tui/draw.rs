@@ -13,9 +13,12 @@ use ratatui::Frame;
 use super::app::{App, PlanStepStatus, Screen, SidebarTab, TimelineItem};
 use super::feed::spinner_glyph;
 use super::layout::{self, WidthMode};
+use super::markdown;
 use super::overlay::{DiffLineKind, Overlay};
 use super::screens::{self, relative_time};
 use super::theme;
+
+const MAX_READING_WIDTH: u16 = 108;
 
 pub fn render(frame: &mut Frame, app: &mut App) {
     match app.screen {
@@ -37,7 +40,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
     // The rail is part of the workspace identity: keep it stable across a run.
     // Narrow terminals drop it automatically in `layout::compute`.
-    let shell = layout::compute(area, app.composer.height, true);
+    let shell = layout::compute(area, app.composer.height, !app.sidebar_collapsed);
 
     render_header(frame, shell.header, app);
     render_conversation(frame, shell.conversation, app);
@@ -47,7 +50,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         render_sidebar(frame, side, app, shell.width_mode);
     }
 
-    render_composer(frame, shell.composer, app);
+    render_composer(frame, shell.composer, shell.conversation, app);
     render_status(frame, shell.status, app, shell.width_mode);
 
     if app.overlay.is_some() {
@@ -67,29 +70,38 @@ fn dim_background(frame: &mut Frame, area: Rect) {
 }
 
 fn render_header(frame: &mut Frame, area: Rect, app: &App) {
-    let right_w = (area.width / 2).min(46);
+    let right_w = (area.width / 2).min(48);
     let cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Min(10), Constraint::Length(right_w)])
         .split(area);
 
+    frame.render_widget(Block::default().style(theme::surface()), area);
+
+    let left_w = cols[0].width.saturating_sub(2) as usize;
+    let brand = format!(" ◆ {}", app.header.brand.to_ascii_lowercase());
+    let workspace = if app.header.workspace.is_empty() {
+        String::new()
+    } else {
+        format!("  {}", app.header.workspace)
+    };
     let left = Line::from(vec![
+        Span::styled(brand, theme::accent_bold()),
         Span::styled(
-            format!(" {}", app.header.brand.to_ascii_lowercase()),
-            theme::accent_bold(),
+            truncate_str(&workspace, left_w.max(1)),
+            theme::muted(),
         ),
-        Span::styled(format!("  {}", app.header.workspace), theme::muted()),
     ]);
     let mut right_spans = vec![
         Span::styled(
-            app.header.mode.as_str().to_ascii_lowercase(),
+            format!("{} ", app.header.mode.as_str().to_ascii_lowercase()),
             theme::accent(),
         ),
-        Span::styled(format!("  ·  {}", app.header.model), theme::muted()),
+        Span::styled(format!(" · {}", app.header.model), theme::muted()),
     ];
     if area.width >= 110 {
         right_spans.push(Span::styled(
-            format!("  ·  {}", app.header.edit_policy.to_ascii_lowercase()),
+            format!(" · {}", app.header.edit_policy.to_ascii_lowercase()),
             theme::muted_dim(),
         ));
     }
@@ -104,22 +116,36 @@ fn render_divider(frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(rows), area);
 }
 
+fn centered_column(area: Rect, max_width: u16) -> Rect {
+    let width = area.width.min(max_width.max(8));
+    let x = area.x + area.width.saturating_sub(width) / 2;
+    Rect {
+        x,
+        y: area.y,
+        width,
+        height: area.height,
+    }
+}
+
 fn render_conversation(frame: &mut Frame, area: Rect, app: &mut App) {
-    let inner = theme::pad(area, 2, 1);
+    let padded = theme::pad(area, 2, 1);
+    let inner = centered_column(padded, MAX_READING_WIDTH);
     frame.render_widget(Clear, inner);
 
     let width = inner.width.max(1) as usize;
     let mut lines: Vec<Line> = Vec::new();
 
-    for item in &app.conversation.items {
+    for (index, item) in app.conversation.items.iter().enumerate() {
+        if index > 0 {
+            lines.push(Line::from(""));
+        }
         match item {
             TimelineItem::User(text) => {
                 push_user(&mut lines, text, width);
-                lines.push(Line::from(""));
             }
             TimelineItem::Assistant(text) => {
-                push_markdown(&mut lines, text, width);
-                lines.push(Line::from(""));
+                push_assistant_marker(&mut lines);
+                lines.extend(markdown::render_markdown(text, width));
             }
             TimelineItem::ResultCard {
                 title,
@@ -137,28 +163,10 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &mut App) {
                     verification,
                     footer,
                 );
-                lines.push(Line::from(""));
             }
         }
     }
 
-    // Live run activity. Timeline activity items are only used by the static
-    // demo; live sessions stream milestones into `app.run`.
-    if app.run.busy || !app.run.milestones.is_empty() || app.run.current.is_some() {
-        for row in &app.run.milestones {
-            push_activity(&mut lines, row, width);
-        }
-        if let Some(current) = &app.run.current {
-            lines.push(Line::from(vec![
-                Span::styled(
-                    format!("{} ", spinner_glyph(app.run.spinner_frame)),
-                    theme::accent(),
-                ),
-                Span::styled(current.clone(), theme::accent()),
-            ]));
-        }
-        lines.push(Line::from(""));
-    }
 
     let total = lines.len() as u16;
     let viewport = inner.height;
@@ -189,6 +197,14 @@ fn render_conversation(frame: &mut Frame, area: Rect, app: &mut App) {
 
 // ── message rendering ──────────────────────────────────────────────────────
 
+fn push_assistant_marker(lines: &mut Vec<Line>) {
+    lines.push(Line::from(vec![
+        Span::styled("◆ ", theme::logo()),
+        Span::styled("kairo", theme::muted()),
+    ]));
+    lines.push(Line::from(""));
+}
+
 fn push_user(lines: &mut Vec<Line>, text: &str, width: usize) {
     let body_w = width.saturating_sub(2).max(1);
     for (i, paragraph) in text.split('\n').enumerate() {
@@ -206,59 +222,9 @@ fn push_user(lines: &mut Vec<Line>, text: &str, width: usize) {
     }
 }
 
+#[cfg(test)]
 fn push_markdown(lines: &mut Vec<Line>, text: &str, width: usize) {
-    let mut in_code = false;
-    for raw in text.split('\n') {
-        let trimmed = raw.trim_start();
-
-        if trimmed.starts_with("```") {
-            in_code = !in_code;
-            if in_code {
-                let lang = trimmed.trim_start_matches("```").trim();
-                if !lang.is_empty() {
-                    lines.push(Line::from(Span::styled(
-                        format!("  {lang}"),
-                        theme::muted_dim(),
-                    )));
-                }
-            } else {
-                lines.push(Line::from(""));
-            }
-            continue;
-        }
-
-        if in_code {
-            push_code(lines, raw, width);
-            continue;
-        }
-
-        if let Some(rest) = trimmed.strip_prefix("### ") {
-            push_wrapped(lines, rest, theme::accent_bold(), width);
-        } else if let Some(rest) = trimmed.strip_prefix("## ") {
-            push_wrapped(lines, rest, theme::accent_bold(), width);
-        } else if let Some(rest) = trimmed.strip_prefix("# ") {
-            push_wrapped(lines, rest, theme::accent_bold(), width);
-        } else if let Some(rest) = trimmed
-            .strip_prefix("- ")
-            .or_else(|| trimmed.strip_prefix("* "))
-        {
-            push_inline(lines, rest, theme::body(), width, "  • ");
-        } else if let Some(rest) = trimmed.strip_prefix("> ") {
-            push_inline(lines, rest, theme::muted(), width, "  │ ");
-        } else {
-            push_inline(lines, raw, theme::body(), width, "");
-        }
-    }
-}
-
-fn push_code(lines: &mut Vec<Line>, raw: &str, width: usize) {
-    let body_w = width.saturating_sub(4).max(1);
-    for chunk in wrap_code(raw, body_w) {
-        lines.push(Line::from(vec![
-            Span::styled("  │ ", theme::rule()),
-            Span::styled(chunk, theme::code()),
-        ]));
-    }
+    lines.extend(markdown::render_markdown(text, width));
 }
 
 fn push_activity(lines: &mut Vec<Line>, row: &str, width: usize) {
@@ -306,7 +272,9 @@ fn push_result_card(
     ]));
     lines.push(Line::from(""));
 
-    push_inline(lines, summary, theme::body(), width, "");
+    if !summary.trim().is_empty() {
+        lines.extend(markdown::render_markdown(summary, width));
+    }
 
     if !changed.is_empty() {
         lines.push(Line::from(""));
@@ -352,67 +320,35 @@ fn push_inline(lines: &mut Vec<Line>, text: &str, base: Style, width: usize, pre
 }
 
 fn inline_spans(text: &str, base: Style) -> Vec<Span<'static>> {
-    let mut spans = Vec::new();
-    let mut buf = String::new();
-    let mut in_code = false;
-    let mut bold = false;
-    let mut chars = text.chars().peekable();
-
-    while let Some(ch) = chars.next() {
-        if ch == '`' {
-            flush_inline(&mut spans, &mut buf, base, in_code, bold);
-            in_code = !in_code;
-        } else if ch == '*' && chars.peek() == Some(&'*') {
-            chars.next();
-            flush_inline(&mut spans, &mut buf, base, in_code, bold);
-            bold = !bold;
-        } else {
-            buf.push(ch);
-        }
-    }
-    flush_inline(&mut spans, &mut buf, base, in_code, bold);
-
-    if spans.is_empty() {
-        spans.push(Span::styled(String::new(), base));
-    }
-    spans
-}
-
-fn flush_inline(
-    spans: &mut Vec<Span<'static>>,
-    buf: &mut String,
-    base: Style,
-    in_code: bool,
-    bold: bool,
-) {
-    if buf.is_empty() {
-        return;
-    }
-    let style = if in_code {
-        theme::inline_code()
-    } else if bold {
-        base.add_modifier(Modifier::BOLD)
-    } else {
-        base
-    };
-    spans.push(Span::styled(std::mem::take(buf), style));
+    markdown::inline_spans(text, base)
 }
 
 // ── sidebar rail ───────────────────────────────────────────────────────────
 
 fn render_sidebar(frame: &mut Frame, area: Rect, app: &App, _mode: WidthMode) {
     let inner = theme::pad(area, 2, 1);
+    let activity_lines = render_activity_lines(app, inner.width as usize);
+    let max_activity = inner.height.saturating_sub(6);
+    let activity_h = (activity_lines.len() as u16)
+        .min(max_activity)
+        .min(12);
+    let has_activity = activity_h > 0;
+
+    let mut constraints = vec![
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Min(1),
+    ];
+    if has_activity {
+        constraints.push(Constraint::Length(activity_h));
+    }
     let rows = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Min(1),
-        ])
+        .constraints(constraints)
         .split(inner);
 
     let tabs = if app.header.mode.is_ask() {
-        Line::from(Span::styled("info", theme::tab_active()))
+        Line::from(Span::styled("● context", theme::tab_active()))
     } else {
         tab_line(app.sidebar.tab)
     };
@@ -436,19 +372,50 @@ fn render_sidebar(frame: &mut Frame, area: Rect, app: &App, _mode: WidthMode) {
     };
 
     frame.render_widget(Paragraph::new(body).wrap(Wrap { trim: false }), rows[2]);
+    if has_activity {
+        frame.render_widget(
+            Paragraph::new(activity_lines).wrap(Wrap { trim: false }),
+            rows[3],
+        );
+    }
+}
+
+fn render_activity_lines(app: &App, width: usize) -> Vec<Line<'static>> {
+    let has_activity =
+        app.run.busy || !app.run.milestones.is_empty() || app.run.current.is_some();
+    if !has_activity {
+        return Vec::new();
+    }
+    let mut lines = vec![
+        Line::from(Span::styled("─".repeat(width), theme::rule())),
+        Line::from(Span::styled("activity", theme::muted())),
+    ];
+    for row in app.run.milestones.iter().rev().take(4).rev() {
+        push_activity(&mut lines, row, width);
+    }
+    if let Some(current) = &app.run.current {
+        lines.push(Line::from(vec![
+            Span::styled(
+                format!("{} ", spinner_glyph(app.run.spinner_frame)),
+                theme::accent(),
+            ),
+            Span::styled(current.clone(), theme::accent()),
+        ]));
+    }
+    lines
 }
 
 fn tab_line(active: SidebarTab) -> Line<'static> {
     let mut spans = Vec::new();
     for (i, tab) in SidebarTab::ALL.iter().enumerate() {
         if i > 0 {
-            spans.push(Span::styled("  ", theme::muted()));
+            spans.push(Span::styled(" ", theme::muted()));
         }
         let label = tab.title().to_ascii_lowercase();
         if *tab == active {
-            spans.push(Span::styled(label, theme::tab_active()));
+            spans.push(Span::styled(format!("● {label}"), theme::tab_active()));
         } else {
-            spans.push(Span::styled(label, theme::tab_inactive()));
+            spans.push(Span::styled(format!("  {label}"), theme::tab_inactive()));
         }
     }
     Line::from(spans)
@@ -528,8 +495,10 @@ fn render_context_lines(app: &App) -> Vec<Line<'static>> {
         Line::from(Span::styled("session", theme::muted())),
         Line::from(""),
         kv("mode", &s.mode),
+        kv("policy", &s.policy),
         kv("model", &s.model),
         kv("workspace", &s.workspace),
+        kv("session", &s.session_id),
         kv("tokens", &s.tokens),
         kv("elapsed", &s.elapsed),
     ]
@@ -544,7 +513,19 @@ fn kv(key: &str, value: &str) -> Line<'static> {
 
 // ── composer + footer ──────────────────────────────────────────────────────
 
-fn render_composer(frame: &mut Frame, area: Rect, app: &App) {
+fn aligned_to_column(area: Rect, guide: Rect, max_width: u16) -> Rect {
+    let width = guide.width.min(max_width.max(24)).min(area.width);
+    let x = guide.x + guide.width.saturating_sub(width) / 2;
+    Rect {
+        x,
+        y: area.y,
+        width,
+        height: area.height,
+    }
+}
+
+fn render_composer(frame: &mut Frame, area: Rect, guide: Rect, app: &App) {
+    let area = aligned_to_column(area, guide, MAX_READING_WIDTH);
     let border = if app.run.busy {
         theme::border()
     } else {
@@ -692,31 +673,30 @@ fn render_status(frame: &mut Frame, area: Rect, app: &mut App, _mode: WidthMode)
 fn render_welcome(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(Block::default().style(theme::welcome_bg()), area);
 
-    let w = area.width.saturating_sub(4).min(64).max(20);
-    let h = area.height.saturating_sub(2).min(18).max(8);
-    let x = area.x + area.width.saturating_sub(w) / 2;
-    let y = area.y + area.height.saturating_sub(h) / 2;
-    let content = Rect::new(x, y, w, h);
-
     let wc = &app.welcome;
     let ask_on = wc.preferred_mode.is_ask();
+    let card_w = area.width.saturating_sub(4).min(78).max(36);
+    let inner_w = card_w.saturating_sub(6).max(20);
+    let rule = || Line::from(Span::styled("─".repeat(inner_w as usize), theme::rule()));
 
     let mut body: Vec<Line> = Vec::new();
     body.push(Line::from(vec![
         Span::styled("◆ ", theme::logo()),
         Span::styled("kairo", theme::accent_bold()),
+        Span::styled("  local coding agent", theme::muted()),
     ]));
-    body.push(Line::from(Span::styled(
-        "a coding agent for your terminal",
-        theme::muted(),
-    )));
+    body.push(rule());
     body.push(Line::from(""));
+    body.push(Line::from(Span::styled("workspace", theme::muted_dim())));
     body.push(Line::from(Span::styled(
-        wc.workspace_display.clone(),
+        truncate_str(&wc.workspace_display, inner_w as usize),
         theme::body(),
     )));
     body.push(Line::from(Span::styled(
-        format!("{}  ·  {}  ·  {}", wc.provider, wc.model, wc.edit_policy),
+        truncate_str(
+            &format!("{}  ·  {}  ·  {}", wc.provider, wc.model, wc.edit_policy),
+            inner_w as usize,
+        ),
         theme::muted_dim(),
     )));
     body.push(Line::from(""));
@@ -740,18 +720,6 @@ fn render_welcome(frame: &mut Frame, area: Rect, app: &App) {
         ),
         Span::styled("   tab to switch", theme::muted_dim()),
     ]));
-    body.push(Line::from(""));
-    body.push(Line::from(vec![
-        key("enter"),
-        Span::styled(" start    ", theme::muted()),
-        key("s"),
-        Span::styled(" sessions    ", theme::muted()),
-        key("m"),
-        Span::styled(" model    ", theme::muted()),
-        key("q"),
-        Span::styled(" quit", theme::muted()),
-    ]));
-    body.push(Line::from(""));
     body.push(Line::from(Span::styled(
         if ask_on {
             "read-only answers from your repository"
@@ -760,17 +728,48 @@ fn render_welcome(frame: &mut Frame, area: Rect, app: &App) {
         },
         theme::muted_dim(),
     )));
+    body.push(Line::from(""));
+    body.push(rule());
+    body.push(Line::from(""));
+    body.push(Line::from(vec![
+        key("enter"),
+        Span::styled("  start a new session", theme::muted()),
+    ]));
+    body.push(Line::from(vec![
+        key("s"),
+        Span::styled("      browse sessions", theme::muted()),
+    ]));
+    body.push(Line::from(vec![
+        key("m"),
+        Span::styled("      change model", theme::muted()),
+    ]));
+    body.push(Line::from(vec![
+        key("q"),
+        Span::styled("      quit", theme::muted()),
+    ]));
 
     if let Some(msg) = &wc.message {
         body.push(Line::from(""));
-        body.push(Line::from(Span::styled(msg.clone(), theme::accent())));
+        body.push(Line::from(Span::styled(
+            truncate_str(msg, inner_w as usize),
+            theme::accent(),
+        )));
     }
 
-    let top_pad = content.height.saturating_sub(body.len() as u16) / 2;
-    let mut lines: Vec<Line> = (0..top_pad).map(|_| Line::from("")).collect();
-    lines.extend(body);
+    let card_h = (body.len() as u16 + 4).min(area.height.saturating_sub(2)).max(8);
+    let x = area.x + area.width.saturating_sub(card_w) / 2;
+    let y = area.y + area.height.saturating_sub(card_h) / 2;
+    let card = Rect::new(x, y, card_w, card_h);
 
-    frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), content);
+    frame.render_widget(Clear, card);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(theme::rule())
+        .style(theme::welcome_bg());
+    let inner = theme::pad(block.inner(card), 2, 1);
+    frame.render_widget(block, card);
+    frame.render_widget(Paragraph::new(body), inner);
 
     if let Some(Overlay::ModelPicker(view)) = app.overlay.as_ref() {
         render_model_picker(frame, area, view);
@@ -998,6 +997,7 @@ fn render_help_modal(frame: &mut Frame, area: Rect) {
         ("ctrl+p", "plan"),
         ("ctrl+d", "changes"),
         ("ctrl+i", "context"),
+        ("ctrl+b", "toggle side panel"),
         ("a t r d", "approve · task · reject · diff"),
     ];
     let mut lines = Vec::new();
@@ -1095,18 +1095,6 @@ fn wrap_paragraph(paragraph: &str, width: usize) -> Vec<String> {
         out.push(String::new());
     }
     out
-}
-
-fn wrap_code(raw: &str, width: usize) -> Vec<String> {
-    let width = width.max(1);
-    if raw.is_empty() {
-        return vec![String::new()];
-    }
-    let chars: Vec<char> = raw.chars().collect();
-    chars
-        .chunks(width)
-        .map(|c| c.iter().collect::<String>())
-        .collect()
 }
 
 fn truncate_str(s: &str, width: usize) -> String {

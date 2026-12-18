@@ -26,8 +26,8 @@ impl WidthMode {
 
     pub fn rail_width(self) -> u16 {
         match self {
-            Self::Wide => 34,
-            Self::Medium => 26,
+            Self::Wide => 42,
+            Self::Medium => 30,
             Self::Narrow => 0,
         }
     }
@@ -54,25 +54,27 @@ pub fn compute(area: Rect, composer_height: u16, show_sidebar: bool) -> ShellLay
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(1), // header
-            Constraint::Min(5),    // body
-            Constraint::Length(composer_h),
+            Constraint::Min(5),    // workspace body + inspector
             Constraint::Length(1), // status / hints
         ])
         .split(area);
 
     let header = vertical[0];
     let body = vertical[1];
-    let composer = vertical[2];
-    let status = vertical[3];
+    let status = vertical[2];
 
     let show_rail = show_sidebar && width_mode != WidthMode::Narrow;
     if !show_rail {
+        let left = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Min(3), Constraint::Length(composer_h)])
+            .split(body);
         return ShellLayout {
             header,
-            conversation: body,
+            conversation: left[0],
             sidebar: None,
             divider: None,
-            composer,
+            composer: left[1],
             status,
             width_mode,
         };
@@ -87,13 +89,17 @@ pub fn compute(area: Rect, composer_height: u16, show_sidebar: bool) -> ShellLay
             Constraint::Length(side),
         ])
         .split(body);
+    let left = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Min(3), Constraint::Length(composer_h)])
+        .split(cols[0]);
 
     ShellLayout {
         header,
-        conversation: cols[0],
+        conversation: left[0],
         sidebar: Some(cols[2]),
         divider: Some(cols[1]),
-        composer,
+        composer: left[1],
         status,
         width_mode,
     }

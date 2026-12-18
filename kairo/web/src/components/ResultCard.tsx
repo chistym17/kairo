@@ -1,15 +1,25 @@
 import type { ResultCardData } from "../lib/types";
+import { Markdown } from "./Markdown";
 
 interface ResultCardProps {
   result: ResultCardData;
   onDiff: () => void;
+  showSummary?: boolean;
 }
 
-export function ResultCard({ result, onDiff }: ResultCardProps) {
+export function ResultCard({
+  result,
+  onDiff,
+  showSummary = true,
+}: ResultCardProps) {
   return (
     <div className={`result-card ${result.status}`}>
       <div className="result-title mono">{result.title}</div>
-      <p>{result.summary}</p>
+      {showSummary && result.summary && (
+        <div className="result-summary">
+          <Markdown>{result.summary}</Markdown>
+        </div>
+      )}
       {result.changed.length > 0 && (
         <div className="result-changed">
           {result.changed.map((change) => (
@@ -26,7 +36,9 @@ export function ResultCard({ result, onDiff }: ResultCardProps) {
             <div
               key={verification.command}
               className="result-meta mono"
-              style={{ color: verification.success ? "var(--mint)" : "var(--danger)" }}
+              style={{
+                color: verification.success ? "var(--mint)" : "var(--danger)",
+              }}
             >
               {verification.success ? "✓" : "✗"} {verification.command}
               {verification.summary ? ` — ${verification.summary}` : ""}

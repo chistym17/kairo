@@ -168,6 +168,38 @@ describe("eventActions", () => {
     });
   });
 
+  it("reports completed_unverified honestly", () => {
+    const state = emptySession("agent");
+    const actions = eventActions(
+      envelope({
+        type: "finished",
+        result: {
+          run_id: "r",
+          status: "completed_unverified",
+          success: true,
+          summary: "done without checks",
+          changed_files: [],
+          steps: 2,
+          model_turns: 1,
+          duration_ms: 1000,
+          stop_reason: "CompletedUnverified",
+          log_path: "log",
+          usage: { input_tokens: 10, output_tokens: 5 },
+        },
+      }),
+      state,
+    );
+    const next = sessionReducer(
+      sessionReducer(state, actions[0]),
+      actions[1],
+    );
+    expect(next.phase).toBe("completed");
+    expect(next.timeline.at(-1)).toMatchObject({
+      kind: "result",
+      result: { status: "unverified", title: "completed · unverified" },
+    });
+  });
+
   it("finishes with a result card and usage", () => {
     const state = {
       ...emptySession("agent"),

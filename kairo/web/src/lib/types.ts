@@ -47,7 +47,7 @@ export interface Verification {
 }
 
 export interface ResultCardData {
-  status: "completed" | "rejected" | "stopped" | "error";
+  status: "completed" | "unverified" | "rejected" | "stopped" | "error";
   title: string;
   summary: string;
   changed: Change[];

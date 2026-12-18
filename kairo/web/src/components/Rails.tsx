@@ -1,31 +1,47 @@
 import type { SessionState, SessionSummary, SidebarTab } from "../lib/types";
-import { MOCK_BRANCH, MOCK_MODEL, MOCK_SESSIONS } from "../lib/mock";
-import { formatTokens } from "../lib/format";
+import { MOCK_SESSIONS } from "../lib/mock";
+import { formatDuration, formatTokens } from "../lib/format";
 
 const TABS: { id: SidebarTab; label: string }[] = [
+  { id: "context", label: "context" },
   { id: "plan", label: "plan" },
   { id: "changes", label: "changes" },
-  { id: "context", label: "context" },
 ];
+
+export interface RailMeta {
+  workspace?: string;
+  branch?: string;
+  model?: string;
+  editPolicy?: string;
+  sessionId?: string;
+  connected?: boolean;
+}
 
 interface RailPanelProps {
   state: SessionState;
   tab: SidebarTab;
   setTab: (tab: SidebarTab) => void;
+  meta?: RailMeta;
 }
 
-export function RailPanel({ state, tab, setTab }: RailPanelProps) {
+export function RailPanel({ state, tab, setTab, meta }: RailPanelProps) {
   const done = state.plan.filter((step) => step.done).length;
   const activeIndex = state.plan.findIndex((step) => !step.done);
+  const branch = meta?.branch?.trim();
+  const model = meta?.model?.trim();
+  const policy =
+    state.mode === "ask" ? "read-only" : (meta?.editPolicy?.trim() ?? "");
 
   return (
     <>
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="tablist" aria-label="Session details">
         {TABS.map((item) => (
           <button
             key={item.id}
+            type="button"
             role="tab"
             aria-selected={tab === item.id}
+            tabIndex={tab === item.id ? 0 : -1}
             className={tab === item.id ? "on" : undefined}
             onClick={() => setTab(item.id)}
           >
@@ -36,7 +52,74 @@ export function RailPanel({ state, tab, setTab }: RailPanelProps) {
           </button>
         ))}
       </div>
-      <div className="pane">
+      <div className="pane" role="tabpanel">
+        {tab === "context" && (
+          <div className="context-pane">
+            <div className="pane-label">session</div>
+            <div className="kv">
+              <span className="k">status</span>
+              <span className="mono">
+                {meta?.connected === undefined
+                  ? "…"
+                  : meta.connected
+                    ? "live"
+                    : "offline"}
+              </span>
+            </div>
+            {meta?.workspace && (
+              <div className="kv">
+                <span className="k">workspace</span>
+                <span className="mono kv-value">{meta.workspace}</span>
+              </div>
+            )}
+            {branch && branch !== "—" && (
+              <div className="kv">
+                <span className="k">branch</span>
+                <span className="mono kv-value">{branch}</span>
+              </div>
+            )}
+            {model && model !== "…" && (
+              <div className="kv">
+                <span className="k">model</span>
+                <span className="mono kv-value">{model}</span>
+              </div>
+            )}
+            <div className="kv">
+              <span className="k">mode</span>
+              <span className="mono">{state.mode}</span>
+            </div>
+            {policy && (
+              <div className="kv">
+                <span className="k">policy</span>
+                <span className="mono">{policy}</span>
+              </div>
+            )}
+            {meta?.sessionId && (
+              <div className="kv">
+                <span className="k">session</span>
+                <span className="mono kv-value">{meta.sessionId}</span>
+              </div>
+            )}
+            <div className="kv">
+              <span className="k">tokens</span>
+              <span className="mono">{formatTokens(state.tokens)}</span>
+            </div>
+            <div className="kv">
+              <span className="k">elapsed</span>
+              <span className="mono">{formatDuration(state.elapsed)}</span>
+            </div>
+            {state.contextFiles.length > 0 && (
+              <>
+                <div className="pane-label context-files-label">context</div>
+                {state.contextFiles.map((file) => (
+                  <div key={file} className="mono muted kv-value">
+                    {file}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        )}
         {tab === "plan" &&
           (state.plan.length === 0 ? (
             <span className="dim">No plan yet.</span>
@@ -50,9 +133,7 @@ export function RailPanel({ state, tab, setTab }: RailPanelProps) {
                     : undefined;
                 return (
                   <li key={step.text} className={className}>
-                    <span className="mark">
-                      {step.done ? "✓" : index + 1}
-                    </span>
+                    <span className="mark">{step.done ? "✓" : index + 1}</span>
                     {step.text}
                   </li>
                 );
@@ -63,10 +144,10 @@ export function RailPanel({ state, tab, setTab }: RailPanelProps) {
           (state.changes.length === 0 ? (
             <span className="dim">No changes yet.</span>
           ) : (
-            <div>
+            <div className="changes-pane">
               {state.changes.map((change) => (
-                <div key={change.path} className="mono">
-                  <div>{change.path}</div>
+                <div key={change.path} className="mono change-row">
+                  <div className="kv-value">{change.path}</div>
                   <div>
                     <span className="success">+{change.added}</span>{" "}
                     <span className="danger">−{change.removed}</span>
@@ -75,32 +156,6 @@ export function RailPanel({ state, tab, setTab }: RailPanelProps) {
               ))}
             </div>
           ))}
-        {tab === "context" && (
-          <div>
-            <div className="pane-label">session</div>
-            {state.contextFiles.map((file) => (
-              <div key={file} className="mono muted">
-                {file}
-              </div>
-            ))}
-            <div className="kv">
-              <span className="k">branch</span>
-              <span className="mono">{MOCK_BRANCH}</span>
-            </div>
-            <div className="kv">
-              <span className="k">model</span>
-              <span className="mono">{MOCK_MODEL}</span>
-            </div>
-            <div className="kv">
-              <span className="k">mode</span>
-              <span className="mono">{state.mode}</span>
-            </div>
-            <div className="kv">
-              <span className="k">tokens</span>
-              <span className="mono">{formatTokens(state.tokens)}</span>
-            </div>
-          </div>
-        )}
       </div>
     </>
   );
@@ -111,6 +166,7 @@ interface RailsDrawerProps {
   state: SessionState;
   tab: SidebarTab;
   setTab: (tab: SidebarTab) => void;
+  meta?: RailMeta;
   onClose: () => void;
 }
 
@@ -119,6 +175,7 @@ export function RailsDrawer({
   state,
   tab,
   setTab,
+  meta,
   onClose,
 }: RailsDrawerProps) {
   if (!open) return null;
@@ -130,12 +187,12 @@ export function RailsDrawer({
         aria-label="Plan and context"
       >
         <div className="rail-drawer-header">
-          <span className="mono">context</span>
+          <span className="mono">session details</span>
           <span className="spacer" />
           <button onClick={onClose}>close · esc</button>
         </div>
         <div className="rail-drawer-body">
-          <RailPanel state={state} tab={tab} setTab={setTab} />
+          <RailPanel state={state} tab={tab} setTab={setTab} meta={meta} />
         </div>
       </aside>
     </div>

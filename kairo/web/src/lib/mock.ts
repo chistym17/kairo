@@ -17,12 +17,6 @@ export const MOCK_MODEL = "deepseek-v4-flash";
 export const MOCK_FILE = "backend/app/services/iucn.py";
 export const MOCK_TEST = "backend/tests/test_iucn_service.py";
 
-export const MOCK_CONTEXT_FILES = [
-  "backend/app/services/iucn.py",
-  "backend/app/api/routes/search.py",
-  "backend/tests/test_iucn_service.py",
-];
-
 export const INITIAL_PLAN: PlanStep[] = [
   { text: "Read iucn.py", done: false },
   { text: "Find call sites", done: false },

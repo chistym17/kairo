@@ -47,8 +47,12 @@ export function AppHeader({
         </Link>
         {!simulated && (
           <>
-            <span className="header-meta mono hide-md">{workspace}</span>
-            <span className="header-meta mono hide-md">⎇ {branch}</span>
+            {workspace && (
+              <span className="header-meta mono hide-md">{workspace}</span>
+            )}
+            {branch && branch !== "—" && (
+              <span className="header-meta mono hide-md">⎇ {branch}</span>
+            )}
           </>
         )}
         <span className="badge">{mode}</span>

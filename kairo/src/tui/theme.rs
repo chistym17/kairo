@@ -5,13 +5,13 @@
 
 use ratatui::style::{Color, Modifier, Style};
 
-const ACCENT: Color = Color::Rgb(122, 180, 255);
-const MUTED: Color = Color::Rgb(128, 134, 145);
-const DIM: Color = Color::Rgb(82, 88, 98);
-const RULE: Color = Color::Rgb(58, 63, 72);
-const SUCCESS: Color = Color::Rgb(120, 200, 150);
-const DANGER: Color = Color::Rgb(235, 122, 122);
-const CODE_BG: Color = Color::Rgb(32, 34, 40);
+const ACCENT: Color = Color::Rgb(185, 168, 255);
+const MUTED: Color = Color::Rgb(168, 168, 179);
+const DIM: Color = Color::Rgb(128, 128, 143);
+const RULE: Color = Color::Rgb(58, 58, 68);
+const SUCCESS: Color = Color::Rgb(126, 224, 195);
+const DANGER: Color = Color::Rgb(240, 154, 154);
+const CODE_BG: Color = Color::Rgb(18, 18, 22);
 
 /// Brand / active / links.
 pub fn accent() -> Style {
@@ -86,12 +86,17 @@ pub fn mode_inactive() -> Style {
 }
 
 pub fn welcome_bg() -> Style {
-    Style::default().bg(Color::Rgb(15, 16, 20))
+    Style::default().bg(Color::Rgb(9, 9, 11))
+}
+
+/// Slightly raised surface for headers and composer chrome.
+pub fn surface() -> Style {
+    Style::default().bg(Color::Rgb(14, 14, 17))
 }
 
 /// Solid backing for floating overlays.
 pub fn overlay_bg() -> Style {
-    Style::default().bg(Color::Rgb(20, 22, 27))
+    Style::default().bg(Color::Rgb(18, 18, 22))
 }
 
 /// A small accent marker used next to the wordmark.

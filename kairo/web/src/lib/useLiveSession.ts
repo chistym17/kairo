@@ -26,6 +26,7 @@ export interface LiveSessionInfo {
   sessionId: string;
   workspace: string;
   model: string;
+  editPolicy: string;
 }
 
 export function useLiveSession(id: string | undefined, initialMode: Mode = "agent") {
@@ -36,6 +37,7 @@ export function useLiveSession(id: string | undefined, initialMode: Mode = "agen
     sessionId: id ?? "",
     workspace: "",
     model: "",
+    editPolicy: "",
   });
 
   const stateRef = useRef(state);
@@ -51,6 +53,7 @@ export function useLiveSession(id: string | undefined, initialMode: Mode = "agen
       sessionId: snapshot.id,
       workspace: snapshot.workspace,
       model: snapshot.model,
+      editPolicy: snapshot.edit_policy,
     });
     setError(null);
   }, []);

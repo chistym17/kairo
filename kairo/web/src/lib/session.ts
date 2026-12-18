@@ -5,7 +5,6 @@ import {
   INITIAL_PLAN,
   makeApproval,
   makeChanges,
-  MOCK_CONTEXT_FILES,
   MOCK_VERIFICATION,
   rejectedResult,
   stoppedResult,
@@ -32,7 +31,7 @@ export function emptySession(mode: Mode = "agent"): SessionState {
     changes: [],
     verification: [],
     pendingApproval: null,
-    contextFiles: MOCK_CONTEXT_FILES,
+    contextFiles: [],
     tokens: 0,
     elapsed: 0,
     current: null,
@@ -218,7 +217,8 @@ export function sessionReducer(
       return {
         ...state,
         phase:
-          action.result.status === "completed"
+          action.result.status === "completed" ||
+          action.result.status === "unverified"
             ? "completed"
             : action.result.status === "error"
               ? "error"

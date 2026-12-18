@@ -23,7 +23,7 @@ pub enum SidebarTab {
 }
 
 impl SidebarTab {
-    pub const ALL: [SidebarTab; 3] = [Self::Plan, Self::Changes, Self::Context];
+    pub const ALL: [SidebarTab; 3] = [Self::Context, Self::Plan, Self::Changes];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -186,6 +186,7 @@ pub struct App {
     pub header: HeaderState,
     pub conversation: ConversationState,
     pub sidebar: SidebarState,
+    pub sidebar_collapsed: bool,
     pub composer: ComposerState,
     pub status: StatusState,
     pub terminal_size: (u16, u16),
@@ -254,7 +255,7 @@ impl App {
                 last_viewport: 0,
             },
             sidebar: SidebarState {
-                tab: SidebarTab::Plan,
+                tab: SidebarTab::Context,
                 plan_done: 0,
                 plan_total: 0,
                 plan_steps: Vec::new(),
@@ -270,6 +271,7 @@ impl App {
                     elapsed: "—".into(),
                 },
             },
+            sidebar_collapsed: false,
             composer: ComposerState::new(composer_placeholder(mode)),
             status: StatusState {
                 hint: "Enter · Tab · ? · q".into(),

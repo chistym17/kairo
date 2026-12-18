@@ -237,9 +237,15 @@ fn finish_run(app: &mut App, result: &RunResult) {
         }
     }
 
+    let summary_duplicate = summary_already_shown(app, &summary);
+
     app.conversation.items.push(TimelineItem::ResultCard {
         title,
-        summary,
+        summary: if summary_duplicate {
+            String::new()
+        } else {
+            summary
+        },
         changed,
         verification,
         footer,
@@ -248,6 +254,35 @@ fn finish_run(app: &mut App, result: &RunResult) {
     app.run.milestones.clear();
     app.run.verification.clear();
     refresh_status_hint(app);
+}
+
+fn normalize_summary(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+fn summary_already_shown(app: &App, summary: &str) -> bool {
+    let wanted = normalize_summary(summary);
+    if wanted.is_empty() {
+        return false;
+    }
+    for item in app.conversation.items.iter().rev() {
+        match item {
+            TimelineItem::User(_) => break,
+            TimelineItem::Assistant(existing) => {
+                let existing = normalize_summary(existing);
+                if !existing.is_empty()
+                    && (existing.contains(&wanted) || wanted.contains(&existing))
+                {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 fn append_assistant_if_needed(app: &mut App, summary: &str) {

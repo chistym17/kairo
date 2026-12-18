@@ -2,6 +2,37 @@
 
 All notable changes to the **Kairo** crate are documented here.
 
+## [0.2.3] — 2026-12-18 — terminal and browser UI refresh
+
+### Terminal UI
+
+- Replaced the chat layout with a split command deck: centered conversation
+  column, aligned composer, and a full-height collapsible inspector
+- Inspector tabs are context-first (`context`, `plan`, `changes`); run activity
+  moved into the inspector instead of cluttering the conversation
+- Added `Ctrl+B` inspector collapse and updated help/status hints
+- Redesigned the welcome screen into a composed card with workspace, model,
+  mode switch, and clear key actions
+- Applied a Kairo-aligned dark theme with violet/mint/red semantic accents
+- Added a width-aware Markdown renderer supporting headings, ordered and
+  unordered lists, nested indentation, tables, blockquotes, fenced code, and
+  inline emphasis/links
+- Deduplicated result summaries against streamed assistant text; context now
+  shows real mode, policy, model, workspace, session, tokens, and elapsed
+
+### Browser UI
+
+- Grouped consecutive tool calls into a collapsible activity block with
+  internal/harness-noise filtering and deduplicated labels
+- Removed duplicated assistant/result summaries and added full Markdown layout
+  for tables, lists, blockquotes, inline code, and fenced code
+- Reported `completed_unverified` honestly as unverified
+- Right rail now defaults to `context` and uses real session metadata instead
+  of mock branch/model/context values
+- Added collapsible right rail with persisted state
+- Added regression tests for activity grouping, duplicate result suppression,
+  and unverified status mapping
+
 ## [0.2.2] — 2026-12-18 — launch and distribution
 
 ### Packaging and onboarding

@@ -10,6 +10,7 @@ mod draw;
 mod feed;
 mod input;
 mod layout;
+mod markdown;
 mod overlay;
 mod present;
 mod screens;

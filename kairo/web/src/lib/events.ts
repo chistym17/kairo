@@ -8,6 +8,7 @@ import type {
 } from "./kairoClient";
 import type { SessionAction } from "./session";
 import type {
+  ActivityItem,
   ApprovalRequest,
   Change,
   DiffLine,
@@ -16,6 +17,33 @@ import type {
   SessionState,
   TimelineItem,
 } from "./types";
+
+const HIDDEN_TOOLS = new Set(["no_tool_call", "update_plan", "step", "thinking"]);
+const NOISE_PATTERNS = [
+  "duplicate read denied",
+  "exact content already available",
+  "phase_tool_denied",
+  "authorization denied",
+  "denied write_file",
+  "denied_source_writes",
+  "evidence_checkpoint",
+  "ungrounded",
+  "harness",
+  "monitor",
+  "[transition]",
+  "[state]",
+  "recovery_active",
+  "legacy_decision",
+  "candidate_decision",
+];
+
+/** Hide bookkeeping/harness tool noise from the main conversation timeline. */
+export function isVisibleActivity(activity: ActivityItem): boolean {
+  const tool = activity.tool.trim().toLowerCase();
+  if (HIDDEN_TOOLS.has(tool)) return false;
+  const text = `${activity.arg} ${activity.body ?? ""}`.toLowerCase();
+  return !NOISE_PATTERNS.some((pattern) => text.includes(pattern));
+}
 
 export interface ApiRunResult {
   run_id: string;
@@ -200,11 +228,18 @@ function resultFromFinished(
   state: SessionState,
 ): ResultCardData {
   const stop = result.stop_reason.toLowerCase();
-  const status: ResultCardData["status"] = result.success
-    ? "completed"
-    : stop.includes("cancel") || result.status === "stopped"
-      ? "stopped"
-      : "error";
+  const status: ResultCardData["status"] =
+    result.status === "completed_unverified"
+      ? "unverified"
+      : result.status === "completed" && result.success
+        ? "completed"
+        : stop.includes("cancel") || result.status === "stopped"
+          ? "stopped"
+          : result.status === "error"
+            ? "error"
+            : result.success
+              ? "completed"
+              : "error";
 
   const changed: Change[] = [...state.changes];
 
@@ -218,9 +253,16 @@ function resultFromFinished(
     formatDuration(Math.round(result.duration_ms / 1000)),
   ].join(" · ");
 
+  const title =
+    status === "completed"
+      ? "completed"
+      : status === "unverified"
+        ? "completed · unverified"
+        : status;
+
   return {
     status,
-    title: status === "completed" ? "completed" : status,
+    title,
     summary: result.summary ?? "The run finished without a summary.",
     changed,
     verification: state.verification,

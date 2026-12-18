@@ -25,6 +25,13 @@ const components: Components = {
   pre({ children }) {
     return <>{children as ReactNode}</>;
   },
+  table({ children }) {
+    return (
+      <div className="md-table-wrap" tabIndex={0}>
+        <table>{children}</table>
+      </div>
+    );
+  },
   a({ href, children }) {
     return (
       <a href={href} target="_blank" rel="noreferrer">
